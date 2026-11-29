@@ -8,8 +8,7 @@ EXCLUDED = {'.git', '.worktrees', 'history', 'packages', 'clients',
 # Implementation inventory only; deploy/AGENTS.md is the sole policy source.
 CATALOG = {'schema_version': 1, 'routes': [
     {'id': 'root-template', 'state': 'template', 'product_delivery_allowed': False,
-     'paths': ['deploy/config/init.py', 'deploy/config/start.sh', 'deploy/config/docker-compose.yml',
-                'deploy/config/jitsi-base.yaml']},
+     'paths': ['deploy/config/init.py', 'deploy/config/start.sh', 'deploy/config/docker-compose.yml']},
 ]}
 
 

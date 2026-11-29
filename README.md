@@ -99,8 +99,9 @@ APK SHA256 `e1d8c6882a885fffae0babb3ff2c804a00bceeac1ad855e6e056f0627c5f043f`。
 
 | 文件 | 用途 |
 |---|---|
-| `config/docker-compose.yml` | 网关、业务 Web/API 以及 Jitsi 环境覆盖；必须在根基础配置之后合并 |
-| `config/jitsi-base.yaml` | 官方 Jitsi Web、Prosody、Jicofo、JVB 四组件定义 |
+| `config/docker-compose.yml` | 八服务+postgres 单文件模板，全部自建镜像（`${IMAGE_*}` digest 引用）；回拷自 `skills/server-build-deploy/templates/compose.yaml`，已替换旧两层模板（jitsi-base.yaml 已删除，不再引用上游 `ghcr.io/jitsi/*` 镜像） |
+| `config/.env.example` | 上述模板的环境变量样例：`IMAGE_*` 填发布产物 `images.json` 中同批次 digest，秘密目标机生成 |
+| `config/Caddyfile.private-ca` / `config/Caddyfile.public-acme` | 两种批准 TLS 模式的 Caddyfile 模板，按本批模式选用 |
 | `config/jitsi.env` | Jitsi 非秘密配置、资源参数和私有管理端口 |
 | `config/Caddyfile` | 无固定IP的HTTPS模板：本地私有CA兜底证书、通配路由、内部接口阻断，HTTP返回426 |
 | `config/init.py` | 首次创建deploy根的数据目录和随机秘密，拒绝覆盖已有 `.env` |
@@ -142,10 +143,11 @@ python3 config/init.py
 # 所有操作使用同一组参数，不省略 -f 让未知 override 自动生效。
 target_exports=$(python3 -B config/target.py config/target.env)
 eval "$target_exports"
+# 单文件 compose；.env 需含 IMAGE_* 镜像引用与秘密（样例见 config/.env.example）。
 docker compose --project-directory "$PWD" --env-file config/jitsi.env --env-file .env \
-  -f config/jitsi-base.yaml -f config/docker-compose.yml config --quiet
+  -f config/docker-compose.yml config --quiet
 docker compose --project-directory "$PWD" --env-file config/jitsi.env --env-file .env \
-  -f config/jitsi-base.yaml -f config/docker-compose.yml pull
+  -f config/docker-compose.yml pull
 
 # 先检查所有镜像实际架构、摘要及端口；再执行启动。
 bash config/start.sh

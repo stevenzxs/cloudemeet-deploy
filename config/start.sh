@@ -25,7 +25,9 @@ find artifacts/dist data/jitsi/web data/jitsi/prosody/prosody-plugins-custom -ty
 find artifacts/dist data/jitsi/web data/jitsi/prosody/prosody-plugins-custom -type f -exec chmod 644 {} +
 # Verify against the selected Prosody image when changing the baseline.
 chown 1000:1000 data/jitsi/storage/prosody
-compose=(docker compose --project-directory "$PWD" --env-file config/jitsi.env --env-file .env -f config/jitsi-base.yaml -f config/docker-compose.yml)
+# Single-file compose (self-built images). Requires IMAGE_* refs and secrets in .env
+# (see config/.env.example).
+compose=(docker compose --project-directory "$PWD" --env-file config/jitsi.env --env-file .env -f config/docker-compose.yml)
 "${compose[@]}" config --quiet
 "${compose[@]}" up -d --no-build --pull never
 "${compose[@]}" ps
