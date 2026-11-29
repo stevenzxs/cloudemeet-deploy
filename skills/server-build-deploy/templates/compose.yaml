@@ -24,6 +24,9 @@ services:
       API_CONTEXT_PATH: /mapi
       JITSI_MEET_DB_URL: jdbc:sqlite:/app/data/jitsi-meet-api.sqlite.db
       JITSI_ROLE_CHECK_SECRET: ${JITSI_ROLE_CHECK_SECRET:?generate a unique secret}
+      # Meeting host/guest token signing; must match prosody JWT_APP_ID/SECRET.
+      JITSI_TOKEN_APP_ID: ${JWT_APP_ID:-cloudmeet}
+      JITSI_TOKEN_APP_SECRET: ${JWT_APP_SECRET:?generate a unique secret}
     volumes: ["./data/api:/app/data"]
     networks: [meet]
   jitsi-mgr:
