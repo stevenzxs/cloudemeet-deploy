@@ -84,6 +84,9 @@ services:
       AUTH_TYPE: jwt
       JWT_APP_ID: ${JWT_APP_ID:-cloudmeet}
       JWT_APP_SECRET: ${JWT_APP_SECRET:?generate a unique secret}
+      # Guests join by link without a token (legacy approved baseline: jitsi.env
+      # JWT_ALLOW_EMPTY=1); hosts still authenticate via host-token.
+      JWT_ALLOW_EMPTY: "1"
       JICOFO_AUTH_PASSWORD: ${JICOFO_AUTH_PASSWORD:?generate a unique secret}
       JVB_AUTH_PASSWORD: ${JVB_AUTH_PASSWORD:?generate a unique secret}
       CLOUDMEET_HOST_CONTROL_CA: /host-control/caddy-root.crt
