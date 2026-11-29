@@ -106,7 +106,7 @@ APK SHA256 `e1d8c6882a885fffae0babb3ff2c804a00bceeac1ad855e6e056f0627c5f043f`。
 | `config/Caddyfile` | 无固定IP的HTTPS模板：本地私有CA兜底证书、通配路由、内部接口阻断，HTTP返回426 |
 | `config/init.py` | 首次创建deploy根的数据目录和随机秘密，拒绝覆盖已有 `.env` |
 | `config/start.sh` | 固定deploy项目根，复制持久补丁、校验并启动，不删除数据、不隐式拉镜像 |
-| `patches/` | 品牌、CSS 和主持人角色插件的部署副本 |
+| `patches/` | 已迁移（2026-11-29）：运行时补丁已固化为源码修改随镜像构建；仅存主持人转移手册与 optional-http 归档，见 `patches/README.md` |
 | `artifacts/nginx.conf` | 业务 Web/API 路由配置 |
 | `client.env.example` | 客户端专用入口模板，不携带服务端秘密 |
 | `skills/cloudmeet-deploy/` | 交互式部署技能维护源 |
@@ -159,13 +159,7 @@ bash config/start.sh
 
 ## 3. 补丁包
 
-详见 [补丁说明](patches/README.md)。发布包必须有补丁版本/来源/适用条件、文件摘要、回滚点和验收结果，不包含数据库、秘密、CA 私钥或历史安装包。
-
-当前包含：
-
-- `web/custom-interface_config.js`：产品名、关闭水印及推广。
-- `web/custom.css`、`web/custom-head.html`、`web/nginx-custom/custom-css.conf`：成套 CSS 注入。
-- `prosody/mod_muc_jwt_owner.lua`：JWT 主持人角色，配合关闭 Jicofo 自动 owner。
+详见 [补丁说明](patches/README.md)。2026-11-29 起品牌/CSS 与 JWT 主持人角色插件已固化为源码修改并随自建镜像构建（web `e41715812`、prosody `c1affe0`），不再以补丁文件部署。
 
 当前 HTTPS 基线**不挂载** HTTP external API 补丁、不启用 HTTP 专用 BOSH 降级、不默认开启主持人转移插件。
 

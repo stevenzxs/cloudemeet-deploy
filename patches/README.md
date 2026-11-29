@@ -1,14 +1,18 @@
-# 持久化补丁说明
+# 补丁说明（已迁移）
 
-本目录是发布所用实际补丁副本，不依赖其他部署目录。源码项目用于维护业务代码；补丁变更须同步本目录并更新发布清单摘要。
+2026-11-29：全部运行时补丁已固化为源码修改，随自建镜像构建，本目录不再作为部署覆盖层使用。
 
-| 文件 | 目标 | 生效及验证 |
+| 原补丁 | 新位置（维护源） | 固化提交 |
 |---|---|---|
-| web/custom-interface_config.js | data/jitsi/web/ | 重启 web，检查运行 interface_config 与视觉 |
-| web/custom.css、custom-head.html | data/jitsi/web/ | 配合下述 Nginx 规则；检查 CSS 200、摘要、head 引用 |
-| web/nginx-custom/custom-css.conf | data/jitsi/web/nginx-custom/ | 映射 /css/custom.css 和 /head.html 到 /run/web/config |
-| prosody/mod_muc_jwt_owner.lua | data/jitsi/prosody/prosody-plugins-custom/ | XMPP_MUC_MODULES=muc_jwt_owner，ENABLE_AUTO_OWNER=false；验证真实角色 |
+| web/custom-interface_config.js（品牌、关水印/推广） | `jitsi-meet` 源码 `interface_config.js` | `e41715812`（release-11248） |
+| web/custom.css、custom-head.html、nginx-custom/custom-css.conf | `jitsi-meet` 源码 `css/custom.css` + `head.html`（直接 `<link>`，不再需要 nginx 别名/SSI） | `e41715812` |
+| web/host-control-custom-config.js（主持人转移菜单按钮） | `jitsi-meet` 源码 `config.js` 尾部（保持 `cloudmeetHostTransferEnabled` 门控，默认不启用） | `e41715812` |
+| prosody/mod_muc_jwt_owner.lua（JWT 主持人角色） | `jitsi-meet-prosody` 源码 `jitsi-plugins/cloudmeet/`，MUC 组件无条件启用 | `c1affe0`（main） |
+| prosody/mod_muc_host_transfer.lua | 早已在 `jitsi-plugins/cloudmeet/`（已验证与补丁副本逐字节一致）；功能默认关闭，启用流程见下 | — |
 
-`config/start.sh` 复制这些文件，修正公开文件权限。当前参考 Jitsi 组合 stable-11146-2；更换版本先验证加载机制与 API 兼容。当前未启用主持人转移、HTTP iframe 和 HTTP 信令降级补丁。
+保留内容：
 
-成套备份及恢复补丁和配置，不修改容器只读层；回滚后重启受影响服务并再次验证。配置存在不是运行验收证据。
+- `prosody/HOST-TRANSFER.md`：主持人转移（可选能力）的协议与操作手册，默认不自动开启。
+- `optional-http/`：HTTP external API 补丁归档，HTTPS 基线不挂载，仅存档。
+
+`config/start.sh` 不再复制补丁文件；品牌/插件是否生效以构建镜像内容为准，部署侧无需覆盖。变更上述行为须改对应源码仓并推进 `sources.json` pin。

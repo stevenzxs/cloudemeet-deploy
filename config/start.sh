@@ -18,11 +18,10 @@ python3 -B - <<'PY'
 from config.target import install_origin_config
 install_origin_config('data/jitsi/web/custom-config.js')
 PY
-cp patches/web/custom-interface_config.js patches/web/custom-head.html patches/web/custom.css data/jitsi/web/
-cp patches/web/nginx-custom/custom-css.conf data/jitsi/web/nginx-custom/
-cp patches/prosody/mod_muc_jwt_owner.lua data/jitsi/prosody/prosody-plugins-custom/
-find artifacts/dist data/jitsi/web data/jitsi/prosody/prosody-plugins-custom -type d -exec chmod 755 {} +
-find artifacts/dist data/jitsi/web data/jitsi/prosody/prosody-plugins-custom -type f -exec chmod 644 {} +
+# Branding/CSS and prosody plugins are baked into the self-built images
+# (migrated from patches/ to source repos 2026-11-29); no overlay copies here.
+find artifacts/dist data/jitsi/web -type d -exec chmod 755 {} +
+find artifacts/dist data/jitsi/web -type f -exec chmod 644 {} +
 # Verify against the selected Prosody image when changing the baseline.
 chown 1000:1000 data/jitsi/storage/prosody
 # Single-file compose (self-built images). Requires IMAGE_* refs and secrets in .env

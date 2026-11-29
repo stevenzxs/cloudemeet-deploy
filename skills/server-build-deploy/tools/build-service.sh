@@ -64,6 +64,8 @@ case "$service" in
       cp -a "$SOURCE_DIR/$directory" "$context/payload/$directory"
     done
     cp "$SOURCE_DIR/css/all.css" "$context/payload/css/"
+    # CloudMeet branding overrides (baked since e41715812; linked from head.html)
+    cp "$SOURCE_DIR/css/custom.css" "$context/payload/css/"
     cp "$SOURCE_DIR/LICENSE" "$context/payload/"
     cp "$SOURCE_DIR/resources/"*.txt "$context/payload/resources/"
     printf 'User-agent: *\nDisallow: /\n' > "$context/payload/robots.txt"

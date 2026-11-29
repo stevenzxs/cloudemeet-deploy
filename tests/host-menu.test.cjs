@@ -3,10 +3,14 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
-const file = path.join(__dirname, '../patches/web/host-control-custom-config.js');
+// The host-control block now lives in the jitsi-meet source (config.js tail).
+const source = fs.readFileSync(path.join(__dirname, '../../jitsi-meet/config.js'), 'utf8');
+const marker = '// Append to the persistent Jitsi /config/custom-config.js';
+const start = source.indexOf(marker);
+if (start === -1) throw new Error('host-control block missing from jitsi-meet/config.js');
+const code = source.slice(start);
 function run(config) {
   const context = { config };
-  const code = fs.readFileSync(file, 'utf8');
   vm.runInNewContext(code, context);
   vm.runInNewContext(code, context);
   return config;
