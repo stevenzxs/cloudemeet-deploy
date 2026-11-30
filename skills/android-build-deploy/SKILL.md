@@ -5,13 +5,14 @@ description: Use when the user requests a standalone CloudMeet Android client (A
 
 # CloudMeet Android 客户端独立构建与发布
 
-本技能只覆盖 Android 客户端（APK）的独立构建与发布，使用最小工作流 `.github/workflows/build-android.yml`（version → build → publish 三个 job）。它是操作步骤，不构成额外授权；只执行用户明确要求的终点。Android 独立修订策略和分配器由本技能维护。
+本技能只覆盖 Android 客户端（APK）的独立构建与发布，使用最小工作流 `.github/workflows/build-android.yml`（version → build → publish 三个 job）。用户要求构建 Android APK 时，默认终点为构建并发布（`publish_images=true`）；只有用户明确要求仅构建/不发布/预检时才缩小终点。Android 独立修订策略和分配器由本技能维护。
 
 ## 任务终点与授权
 
-- “检查、预检、仅构建”：只读核验或构建（`publish_images=false`），不发布。
-- “构建并发布”：用户明确授权本批发布时才设 `publish_images=true` 执行 publish job；发布不包含任何目标服务器操作。
+- 默认：用户要求构建 Android APK 时设 `publish_images=true`，执行完整构建、验包和 GitHub Release 发布；此默认行为已经用户确认，不要因用户只说“构建”而再次询问是否发布。
+- “检查/预检/仅构建/不发布”：明确覆盖默认发布设置，只执行对应只读或构建阶段，并设 `publish_images=false`。
 - 本技能没有部署终点。APK 安装、线上 TLS 与会议媒体验收不在范围，证据统一标注 `NOT_DEPLOYED`。
+- 发布前简要告知 origin、TLS、将构建并发布以及修订号消耗规则，然后按已确认的默认授权执行；分配的修订号失败或取消也不回收。
 
 ## 版本规则
 
@@ -28,11 +29,11 @@ description: Use when the user requests a standalone CloudMeet Android client (A
 
 ## 构建入口（GitHub Actions `build-android.yml`）
 
-1. 核对配置仓库分支与工作区干净后同步 `origin/main`；记录实际 `material_commit`（完整 SHA，必须等于 workflow 提交）。
-2. `workflow_dispatch` 输入：`expected_tls_mode`（默认 `private-ca`）、`expected_origin`（本批用户入口 origin）、`material_commit`、`publish_images`。
+1. 从 GitHub `origin/main` 获取 workflow 与配置材料；不要求本地工作区干净，不切换或清理用户本地分支。记录完整 `material_commit`，并确保它与 workflow dispatch 使用的提交一致。
+2. `workflow_dispatch` 输入：`expected_tls_mode`（默认 `private-ca`，用户本次明确指定时按本次值）、`expected_origin`、`material_commit`、`publish_images`（默认 `true`；仅明确要求预检/仅构建/不发布时设为 `false`）。
 3. `version` job：调用 Android 专属分配器，输出 assignment 与 origin 契约（含 DNS 证据）。
 4. `build` job（ubuntu-24.04）：检出 deploy@material_commit 与 jm@固定 commit → 写批次 env/origin 契约 → Java 17 + Gradle 缓存 → 注入签名 secrets → SDK 35/NDK 27.1.12297006 → `npm ci` → `node deploy/skills/android-build-deploy/tools/clients/build-clients.cjs --target android --env-file batch-client.env --origin-contract batch-origin.json --version-record version-assignment.json`。构建器完成验包（版本、唯一 ABI arm64-v8a、批准签名、入口/CA）后交付 `deploy/release/clients/android/arm64-v8a/<批次>/`，artifact 保留 14 天。
-5. `publish` job（仅授权）：下载同一 Run/attempt artifact → 定位 `<client_version>-cloudmeet-clients-*` 交付目录 → `sha256sum -c SHA256SUMS` → `gh release create --draft`（`--latest=false`，notes 标 `NOT_DEPLOYED`，**不带资产**）→ `gh release upload` 同步上传 APK + build-evidence.json + SHA256SUMS（同步退出码即权威校验）→ `gh release edit --draft=false` 公开。
+5. `publish` job（默认启用）：下载同一 Run/attempt artifact → 定位 `<client_version>-cloudmeet-clients-*` 交付目录 → `sha256sum -c SHA256SUMS` → `gh release create --draft`（`--latest=false`，notes 标 `NOT_DEPLOYED`，**不带资产**）→ `gh release upload` 同步上传 APK + build-evidence.json + SHA256SUMS（同步退出码即权威校验）→ `gh release edit --draft=false` 公开。
 
 ## 本地构建（可选，Windows 工作区根）
 
