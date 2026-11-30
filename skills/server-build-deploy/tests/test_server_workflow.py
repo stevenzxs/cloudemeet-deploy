@@ -66,6 +66,8 @@ class ServerWorkflowStructureTests(unittest.TestCase):
         self.assertEqual(sorted(sources['services']), sorted(SERVICES))
         for entry in sources['services'].values():
             self.assertRegex(entry['commit'], r'^[0-9a-f]{40}$')
+        self.assertEqual(sources['services']['web']['commit'], 'e92f3b2050de8e19886ab95ffa1fa723c4177ee3')
+        self.assertEqual(sources['services']['prosody']['commit'], '41b9919daf1e1df3ea6fe900dc5bed38270c0585')
         self.assertIn(".services[\"${{ matrix.service }}\"]", self.text)
         self.assertIn('Assert checkout matches source lock', self.text)
         lifecycle = sources['lifecycle']
@@ -158,6 +160,33 @@ class ServerWorkflowStructureTests(unittest.TestCase):
             self.assertIn('reverse_proxy api:9000', caddy)
         prosody = compose['services']['prosody']
         self.assertEqual(prosody['environment']['CLOUDMEET_HOST_CONTROL_CA'], '/host-control/caddy-root.crt')
+        self.assertEqual(prosody['environment']['XMPP_MUC_MODULES'], 'muc_host_transfer')
+        self.assertEqual(prosody['environment']['HOST_ROLE_CHECK_SECRET'], '${JITSI_ROLE_CHECK_SECRET:?generate a unique secret}')
+        self.assertEqual(prosody['environment']['HOST_TRANSFER_ENABLED'], 'true')
+        self.assertEqual(prosody['environment']['HOST_RECLAIM_ENABLED'], 'true')
+        self.assertEqual(prosody['environment']['HOST_TRANSFER_ADMIN_RECOVERY_ENABLED'], 'false')
+        for key, path in {
+            'HOST_ROLE_CHECK_URL': '/check',
+            'HOST_TRANSFER_URL': '/rotate',
+            'HOST_TRANSFER_COMPLETE_URL': '/complete',
+            'HOST_TRANSFER_STATUS_URL': '/status',
+            'HOST_TRANSFER_REBIND_URL': '/rebind',
+            'HOST_TRANSFER_CLAIM_URL': '/claim',
+            'HOST_RECLAIM_URL': '/reclaim',
+        }.items():
+            self.assertEqual(prosody['environment'][key], f'https://gateway:9443/internal/host-role/v1{path}')
+        workspace = next(parent for parent in REPO.parents if (parent / 'jitsi-meet-prosody').is_dir())
+        prosody_template = (workspace / 'jitsi-meet-prosody' / 'docker' / 'prosody' / 'rootfs'
+                           / 'defaults' / 'conf.d' / 'jitsi-meet.cfg.lua').read_text(encoding='utf-8')
+        for option in ('host_transfer_enabled', 'host_reclaim_enabled', 'host_transfer_admin_recovery_enabled',
+                       'host_role_check_secret', 'host_role_check_url', 'host_transfer_participant_domain',
+                       'host_transfer_url', 'host_transfer_complete_url', 'host_transfer_status_url',
+                       'host_transfer_rebind_url', 'host_transfer_claim_url', 'host_reclaim_url'):
+            self.assertIn(option, prosody_template)
+        self.assertIn('default "false" | toBool', prosody_template)
+        self.assertIn('HOST_TRANSFER_ADMIN_RECOVERY_ENABLED', prosody_template)
+        self.assertLess(prosody_template.index('Component "{{ $XMPP_MUC_DOMAIN }}" "muc"'),
+                        prosody_template.index('host_transfer_enabled ='))
         ca_mount = next(v for v in prosody['volumes'] if isinstance(v, dict) and v.get('target') == '/host-control/caddy-root.crt')
         self.assertEqual(ca_mount['source'], './data/host-control/caddy-root.crt')
         self.assertTrue(ca_mount['read_only'])

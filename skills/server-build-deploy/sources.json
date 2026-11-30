@@ -2,7 +2,7 @@
   "services": {
     "web": {
       "repository": "https://github.com/stevenzxs/jitsi-meet.git",
-      "commit": "d7abe69b71db8c9a768eb3b36d26355d13d20799"
+      "commit": "e92f3b2050de8e19886ab95ffa1fa723c4177ee3"
     },
     "app-web": {
       "repository": "https://github.com/stevenzxs/jitsi-meet-web.git",
@@ -22,7 +22,7 @@
     },
     "prosody": {
       "repository": "https://github.com/stevenzxs/jitsi-meet-prosody.git",
-      "commit": "6bdb8024c97fa0cea3caf7d946273630334c76dc"
+      "commit": "41b9919daf1e1df3ea6fe900dc5bed38270c0585"
     },
     "jicofo": {
       "repository": "https://github.com/stevenzxs/jicofo.git",

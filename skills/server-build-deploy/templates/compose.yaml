@@ -90,6 +90,18 @@ services:
       JICOFO_AUTH_PASSWORD: ${JICOFO_AUTH_PASSWORD:?generate a unique secret}
       JVB_AUTH_PASSWORD: ${JVB_AUTH_PASSWORD:?generate a unique secret}
       CLOUDMEET_HOST_CONTROL_CA: /host-control/caddy-root.crt
+      XMPP_MUC_MODULES: muc_host_transfer
+      HOST_ROLE_CHECK_SECRET: ${JITSI_ROLE_CHECK_SECRET:?generate a unique secret}
+      HOST_ROLE_CHECK_URL: https://gateway:9443/internal/host-role/v1/check
+      HOST_TRANSFER_ENABLED: "true"
+      HOST_TRANSFER_URL: https://gateway:9443/internal/host-role/v1/rotate
+      HOST_TRANSFER_COMPLETE_URL: https://gateway:9443/internal/host-role/v1/complete
+      HOST_TRANSFER_STATUS_URL: https://gateway:9443/internal/host-role/v1/status
+      HOST_TRANSFER_REBIND_URL: https://gateway:9443/internal/host-role/v1/rebind
+      HOST_TRANSFER_CLAIM_URL: https://gateway:9443/internal/host-role/v1/claim
+      HOST_RECLAIM_ENABLED: "true"
+      HOST_RECLAIM_URL: https://gateway:9443/internal/host-role/v1/reclaim
+      HOST_TRANSFER_ADMIN_RECOVERY_ENABLED: "false"
       XMPP_DOMAIN: meet.jitsi
       XMPP_AUTH_DOMAIN: auth.meet.jitsi
       XMPP_MUC_DOMAIN: muc.meet.jitsi
