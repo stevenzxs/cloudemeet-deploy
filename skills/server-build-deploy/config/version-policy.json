@@ -7,24 +7,24 @@
   "previous_android_code": 1021000,
   "previous_msi_version": "1.0.21",
   "approved": true,
-  "current_revision": 72,
+  "current_revision": 73,
   "last_allocation": {
-    "run_id": "46335115911",
+    "run_id": "46337788188",
     "attempt": 1,
     "record": {
       "namespace": "cloudmeet-server-v1",
-      "policy_sha256": "bad35d135ce7573d14ed212ce1b012caed00e19363fa78bf02e4bdb31a1b7066",
+      "policy_sha256": "95f4bf84ace94af7ad60600309cdb646c29852184e9c98c659a885a9adaac866",
       "request": {
         "repository": "stevenzxs/cloudemeet-deploy",
         "workflow": "stevenzxs/cloudemeet-deploy/.github/workflows/build-server.yml@refs/heads/main",
-        "run_id": "46335115911",
-        "configuration_sha": "08400c8ce6e6185e81b8aa90891c74c1f085cf0c",
-        "task": "actions-46335115911",
+        "run_id": "46337788188",
+        "configuration_sha": "53b0ee2855a60f0bf54f208321f5f58f1e89837f",
+        "task": "actions-46337788188",
         "scope": [
           "server"
         ],
         "sources": {
-          "web": "19fd6af923215e6bd538f880685860a64b2bd47f",
+          "web": "d7abe69b71db8c9a768eb3b36d26355d13d20799",
           "app-web": "784c1d004cfcea32f5316314f5979cb74aba88b0",
           "api": "632c247064b14fe5cd9b8806ed42cb8fb45adcba",
           "jitsi-mgr": "174c03cad23ab87c7ca2c1b999edc799dfd2c50a",
@@ -33,20 +33,20 @@
           "jicofo": "48874dc526573016ca6512ebbb697911802e4c53",
           "jvb": "bf271b11f795d6546f8d78dee441c67d9ba2bf6b",
           "lifecycle": "276801c7fd4233f7288ba95bd132c219852c7ac7",
-          "server": "eaf03c1bb7044ed918a1c95b2a03314df222883b4f5e97d243d19a4787370c52"
+          "server": "c5998102e8f5f672ef013891b63705dc866ee1506b719d3590c25f03d32ab015"
         }
       },
       "versions": {
-        "revision": 72,
-        "server_version": "11248.0.1+r72",
-        "server_tag": "11248.0.1-r72",
-        "client_version": "1.0.21+r72",
-        "android_code": 1021720,
-        "msi_version": "1.0.930",
-        "pe_version": "1.0.930.0",
+        "revision": 73,
+        "server_version": "11248.0.1+r73",
+        "server_tag": "11248.0.1-r73",
+        "client_version": "1.0.21+r73",
+        "android_code": 1021730,
+        "msi_version": "1.0.940",
+        "pe_version": "1.0.940.0",
         "version_formula": 2
       },
-      "allocation_sha256": "2cce76998ead26e93fcf980f190f066b3ebcae6a896d86bb93f64df58c00d93c"
+      "allocation_sha256": "4d19aced4c025221849a374a09fb4014bf641dcd9927a7f638b4de3b01a26797"
     }
   }
 }
