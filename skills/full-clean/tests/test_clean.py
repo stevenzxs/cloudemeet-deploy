@@ -207,7 +207,23 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(sorted(report['volumes']), ['cloudmeet-a_caddy_config', 'cloudmeet-a_caddy_data'])
         self.assertEqual(len(report['images']), 1)
         self.assertEqual(report['postgres'], ['db', 5432, 'jitsi_mgr'])
+        self.assertEqual(report['postgres_container'], [])
         self.assertNotIn('apply', report)
+
+    def test_postgres_container_is_explicit_and_password_is_not_printed(self):
+        postgres = json.dumps({'ID': 'pg1', 'Image': 'postgres:16.13', 'Names': 'cloudmeet-postgres-1',
+                               'Labels': 'com.docker.compose.project=cloudmeet,com.docker.compose.service=postgres,'
+                                         'com.docker.compose.project.working_dir=/opt/cloudmeet'})
+        runner, _ = self.dispatch(ps=container('cloudmeet', 'api', '/opt/cloudmeet') + '\n' + postgres + '\n')
+        import io, contextlib
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            clean.main(['--local', '--instance-root', '/srv/cm/prod'], runner=runner)
+        report = json.loads(out.getvalue())
+        self.assertEqual(len(report['postgres_container']), 1)
+        self.assertEqual(report['postgres_container'][0]['service'], 'postgres')
+        self.assertNotIn('db_password', report)
+        self.assertNotIn('secret', out.getvalue())
 
     def test_local_mode_skips_ssh_and_keyscan(self):
         runner, calls = self.dispatch()

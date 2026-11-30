@@ -210,15 +210,25 @@ def collect_inventory(args, runner):
     volumes = sorted(probe(f'docker volume ls -q --filter label={COMPOSE_LABEL}={project}').stdout.split())
     images = [json.loads(line) for line in probe('docker images --format "{{json .}}"').stdout.splitlines() if line.strip()]
     product_images = [item for item in images if PRODUCT_IMAGE_RE.match(item.get('Repository', '') + ':')]
-    mgr = _env_values(probe, f'{root}/jitsi-mgr.env', ['JITSI_MGR_DB_URL', 'JITSI_MGR_DB_USER'])
-    secrets = _env_values(probe, f'{root}/.env', ['JITSI_MGR_DB_PASSWORD'])
+    mgr = _env_values(probe, f'{root}/jitsi-mgr.env',
+                      ['JITSI_MGR_DB_URL', 'JITSI_MGR_DB_USER', 'JITSI_MGR_DB_PASSWORD'])
+    if not mgr.get('JITSI_MGR_DB_URL'):
+        # Current compose installs keep jitsi-mgr database settings in .env.
+        mgr.update(_env_values(probe, f'{root}/.env',
+                               ['JITSI_MGR_DB_URL', 'JITSI_MGR_DB_USER', 'JITSI_MGR_DB_PASSWORD']))
     postgres = parse_jdbc(mgr['JITSI_MGR_DB_URL']) if mgr.get('JITSI_MGR_DB_URL') else None
+    postgres_containers = [container for container in project_containers
+                           if (container.get('service') or '').lower() in ('postgres', 'postgresql')
+                           or (container.get('image') or '').lower().split(':', 1)[0].endswith('/postgres')
+                           or (container.get('image') or '').lower().startswith('postgres:')]
     return {'host': args.host, 'hostname': hostname, 'fingerprint': fingerprint, 'root': root,
             'project': project, 'containers': project_containers,
+            'postgres_container': postgres_containers,
             'volumes': volumes, 'images': product_images,
             'container_image_ids': sorted({c['image'] for c in project_containers if c.get('image')}),
             'postgres': list(postgres) if postgres else None,
-            'db_user': mgr.get('JITSI_MGR_DB_USER', ''), 'db_password': secrets.get('JITSI_MGR_DB_PASSWORD', '')}
+            'db_user': mgr.get('JITSI_MGR_DB_USER', ''),
+            '_db_password': mgr.get('JITSI_MGR_DB_PASSWORD', '')}
 
 
 def execute_wipe(args, inventory, runner):
@@ -226,7 +236,7 @@ def execute_wipe(args, inventory, runner):
     postgres = tuple(inventory['postgres']) if inventory['postgres'] else None
     image_ids = inventory.get('container_image_ids') or ()
     for command in apply_commands(inventory['project'], inventory['root'], postgres,
-                                  inventory['db_user'], inventory['db_password'], image_ids):
+                                  inventory['db_user'], inventory['_db_password'], image_ids):
         probe(command)
     for command in verify_commands(inventory['project'], inventory['root'], image_ids):
         if probe(command).returncode != 0:
@@ -253,7 +263,8 @@ def main(argv=None, runner=subprocess.run):
     parser.add_argument('--apply', action='store_true', help='Execute the wipe; without it only inventory is printed')
     args = parser.parse_args(argv)
     inventory = collect_inventory(args, runner)
-    print(json.dumps(inventory, indent=2))
+    report = {key: value for key, value in inventory.items() if not key.startswith('_')}
+    print(json.dumps(report, indent=2))
     if args.apply:
         execute_wipe(args, inventory, runner)
 
