@@ -181,7 +181,15 @@ jobs:
              deploy/skills/server-build-deploy/templates/Caddyfile.private-ca \
              deploy/skills/server-build-deploy/INSTALL.md "$release_dir/"
           cp deploy/skills/server-build-deploy/templates/.env.example "$release_dir/default.env.example"
+          required_assets=(compose.yaml default.env.example Caddyfile.public-acme Caddyfile.private-ca INSTALL.md images.json jitsi-mgr-ui.tar.gz)
+          for service in gateway app-web api jitsi-mgr web prosody jicofo jvb; do
+            required_assets+=("${service}-build-evidence.json")
+          done
+          for asset in "${required_assets[@]}"; do
+            test -s "$release_dir/$asset" || { echo "Missing required release asset: $asset"; exit 1; }
+          done
           (cd "$release_dir" && find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+          (cd "$release_dir" && sha256sum --check SHA256SUMS)
           mapfile -d '' release_assets < <(find "$release_dir" -maxdepth 1 -type f -print0 | sort -z)
           test "${#release_assets[@]}" -gt 0
           tag="cloudmeet-${BATCH}"

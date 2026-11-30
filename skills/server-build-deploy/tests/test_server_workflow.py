@@ -282,5 +282,21 @@ class ServerWorkflowStructureTests(unittest.TestCase):
         install = (SKILL / 'INSTALL.md').read_text(encoding='utf-8')
         self.assertIn('cp default.env.example .env', install)
 
+    def test_publish_rejects_incomplete_install_bundle_before_release(self):
+        publish = self.text[self.text.index('  publish:'):]
+        required_assets = [
+            'compose.yaml', 'default.env.example', 'Caddyfile.public-acme',
+            'Caddyfile.private-ca', 'INSTALL.md', 'images.json', 'jitsi-mgr-ui.tar.gz',
+        ]
+        for asset in required_assets:
+            self.assertIn(asset, publish)
+        self.assertIn('required_assets+=("${service}-build-evidence.json")', publish)
+        self.assertIn('for asset in "${required_assets[@]}"; do', publish)
+        self.assertIn('Missing required release asset: $asset', publish)
+        self.assertIn('sha256sum --check SHA256SUMS', publish)
+        self.assertLess(publish.index('sha256sum --check SHA256SUMS'), publish.index('gh release create'))
+        workflow_required = publish.index('for asset in "${required_assets[@]}"; do')
+        self.assertLess(workflow_required, publish.index('gh release create'))
+
 if __name__ == '__main__':
     unittest.main()
