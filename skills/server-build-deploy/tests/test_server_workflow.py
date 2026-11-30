@@ -276,7 +276,11 @@ class ServerWorkflowStructureTests(unittest.TestCase):
         self.assertIn('find . -maxdepth 1 -type f ! -name SHA256SUMS', publish)
         self.assertIn('find "$release_dir" -maxdepth 1 -type f -print0', publish)
         self.assertIn('gh release upload "$tag" "${release_assets[@]}"', publish)
-        self.assertIn('templates/.env.example', publish)
+        self.assertIn('templates/.env.example "$release_dir/default.env.example"', publish)
+        self.assertIn('default.env.example', publish)
+        self.assertNotIn('"$release_dir"/.env.example', publish)
+        install = (SKILL / 'INSTALL.md').read_text(encoding='utf-8')
+        self.assertIn('cp default.env.example .env', install)
 
 if __name__ == '__main__':
     unittest.main()

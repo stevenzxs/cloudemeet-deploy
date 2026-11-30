@@ -33,7 +33,7 @@ description: Use when the user requests a standalone CloudMeet server-side conta
 2. `workflow_dispatch` 输入：`expected_tls_mode`（默认 `private-ca`）、`expected_origin`、`material_commit`、`architecture`（默认 `amd64`）、`publish_images`。
 3. `version` job：调用服务端专属分配器，输出 assignment 与 origin 契约。
 4. `build` job（按架构原生 runner，八服务矩阵）：检出 deploy@material_commit 与对应源码@固定 commit → `tools/build-service.sh <service>` 完成八镜像构建；`jitsi-mgr` 同时生成 Caddy 托管的前端静态归档 → `docker save` tar.gz + `build-evidence.json` → artifact 保留 14 天。
-5. `publish` job（仅授权）：下载同一 Run/attempt 全部 artifact → 逐服务校验 tar.gz 摘要 == 证据 → `docker load` → tag/push GHCR → 记录 digest 生成 `images.json` → 组 release 目录（images.json、jitsi-mgr-ui.tar.gz、各服务 build-evidence.json、安装配置模板、SHA256SUMS）→ 使用 `find` 枚举所有普通文件（包含 `.env.example` 等隐藏模板）生成 SHA256SUMS 并组成显式上传列表 → `gh release create --draft`（**不带资产**）→ `gh release upload` 同步上传（退出码即权威校验）→ `gh release edit --draft=false` 公开。
+5. `publish` job（仅授权）：下载同一 Run/attempt 全部 artifact → 逐服务校验 tar.gz 摘要 == 证据 → `docker load` → tag/push GHCR → 记录 digest 生成 `images.json` → 组 release 目录（images.json、jitsi-mgr-ui.tar.gz、各服务 build-evidence.json、安装配置模板、SHA256SUMS）→ 将环境模板以非隐藏名 `default.env.example` 放入 Release（GitHub 会把上传的 `.env.example` 规范化为此名称），使用 `find` 枚举所有普通文件生成 SHA256SUMS 并组成显式上传列表 → `gh release create --draft`（**不带资产**）→ `gh release upload` 同步上传（退出码即权威校验）→ `gh release edit --draft=false` 公开。
 
 ## Release 资产（v1 最小集）
 
