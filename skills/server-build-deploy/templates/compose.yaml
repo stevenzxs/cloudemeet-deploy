@@ -22,12 +22,31 @@ services:
     environment:
       SERVER_PORT: "9000"
       API_CONTEXT_PATH: /mapi
-      JITSI_MEET_DB_URL: jdbc:sqlite:/app/data/jitsi-meet-api.sqlite.db
+      JITSI_MEET_DB_URL: jdbc:postgresql://api-postgres:5432/jitsi_meet
+      JITSI_MEET_DB_USERNAME: jitsi_meet
+      JITSI_MEET_DB_PASSWORD: ${API_POSTGRES_PASSWORD:?generate a unique secret}
       JITSI_ROLE_CHECK_SECRET: ${JITSI_ROLE_CHECK_SECRET:?generate a unique secret}
       # Meeting host/guest token signing; must match prosody JWT_APP_ID/SECRET.
       JITSI_TOKEN_APP_ID: ${JWT_APP_ID:-cloudmeet}
       JITSI_TOKEN_APP_SECRET: ${JWT_APP_SECRET:?generate a unique secret}
-    volumes: ["./data/api:/app/data"]
+    depends_on:
+      api-postgres:
+        condition: service_healthy
+    networks: [meet]
+  api-postgres:
+    image: postgres:16.13@sha256:5d143123fdf80462d1778cd4f24b9f7ca13c87174bca19141fb194c5a1ebca59
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: jitsi_meet
+      POSTGRES_USER: jitsi_meet
+      POSTGRES_PASSWORD: ${API_POSTGRES_PASSWORD:?generate a unique secret}
+    volumes: [api-postgres-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U jitsi_meet -d jitsi_meet]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
     networks: [meet]
   jitsi-mgr:
     image: ${IMAGE_JITSI_MGR:?required}
@@ -149,4 +168,5 @@ networks:
 volumes:
   caddy-data:
   caddy-config:
+  api-postgres-data:
   jitsi-mgr-postgres-data:
