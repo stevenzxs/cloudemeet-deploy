@@ -2,7 +2,7 @@
 	# Chrome 158+ blocks unload listeners by default; jitsi uses them for final
 	# presence/stats beacons. Allow same-origin unload to restore behavior and
 	# silence the console violation.
-	header Permissions-Policy "unload=(self)"
+	header Permissions-Policy "unload=self"
 	@internal path /internal /internal/* /mapi/internal /mapi/internal/*
 	handle @internal {
 		respond "Not Found" 404
