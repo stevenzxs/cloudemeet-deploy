@@ -100,6 +100,23 @@ class InventoryTests(unittest.TestCase):
 
 
 class ApplySafetyTests(unittest.TestCase):
+    def test_apply_commands_are_safe_to_rerun_after_resources_were_removed(self):
+        commands = clean.apply_commands(project='cloudmeet', root='/opt/cloudmeet',
+                                        postgres=None, db_user='', db_password='',
+                                        image_ids=('postgres:16.13', 'deadbeef'))
+        joined = '\n'.join(commands)
+        self.assertIn('ids=$(docker ps -aq', joined)
+        self.assertIn('volumes=$(docker volume ls -q', joined)
+        self.assertIn('networks=$(docker network ls -q', joined)
+        self.assertIn('if docker image inspect', joined)
+        self.assertIn('rm -rf -- "/opt/cloudmeet"', joined)
+
+    def test_ghcr_cloudmeet_images_are_included_in_inventory_and_removal(self):
+        image = {'Repository': 'ghcr.io/stevenzxs/cloudmeet-web', 'Tag': '<none>', 'ID': 'abc123'}
+        self.assertTrue(clean.is_cloudmeet_image(image))
+        commands = clean.apply_commands('cloudmeet', '/opt/cloudmeet', None, '', '', image_ids=('abc123',))
+        self.assertTrue(any('abc123' in command and 'docker rmi' in command for command in commands))
+
     def test_no_global_prune_or_unguarded_rm(self):
         commands = clean.apply_commands(
             project='cloudmeet-a', root='/srv/cm/prod',
@@ -125,8 +142,10 @@ class ApplySafetyTests(unittest.TestCase):
                                         postgres=None, db_user='', db_password='',
                                         image_ids=('1555e62283d1', '587f052853ff'))
         joined = '\n'.join(commands)
-        self.assertIn('docker rmi 1555e62283d1 587f052853ff', joined)
-        self.assertIn('xargs -r docker rmi', joined)
+        self.assertIn('docker rmi "1555e62283d1"', joined)
+        self.assertIn('docker rmi "587f052853ff"', joined)
+        self.assertIn('awk', joined)
+        self.assertIn('docker rmi $image_ids', joined)
         self.assertNotIn('docker rmi $(docker images -q', joined)
         verify = '\n'.join(clean.verify_commands('cloudmeet', '/opt/cloudmeet',
                                                  ('1555e62283d1', '587f052853ff')))
@@ -161,7 +180,7 @@ class FlowTests(unittest.TestCase):
         keyscan = '1.2.3.4 ssh-ed25519 ' + FAKE_KEY + '\n'
         ps_lines = ps if ps is not None else (container('cloudmeet-a', 'gateway', '/srv/cm/prod') + '\n'
                     + container('cloudmeet-a', 'jvb', '/srv/cm/prod') + '\n')
-        images = json.dumps({'Repository': 'cloudmeet/api', 'Tag': 'b1', 'ID': 'img1'}) + '\n' \
+        images = json.dumps({'Repository': 'ghcr.io/stevenzxs/cloudmeet-api', 'Tag': '<none>', 'ID': 'img1'}) + '\n' \
             + json.dumps({'Repository': 'other/img', 'Tag': 'x', 'ID': 'img2'}) + '\n'
 
         def run(argv, **kwargs):

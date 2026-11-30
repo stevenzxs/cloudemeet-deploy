@@ -14,10 +14,14 @@ import subprocess
 import sys
 
 DANGEROUS_ROOTS = {'/', '/root', '/home', '/etc', '/var', '/usr', '/opt', '/srv', '/tmp', '/boot'}
-PRODUCT_IMAGE_RE = re.compile(r'^cloudmeet/[a-z-]+:')
+PRODUCT_IMAGE_RE = re.compile(r'^(?:.*/)?cloudmeet-[a-z-]+$')
 PROJECT_RE = re.compile(r'^cloudmeet(?:-[a-z0-9][a-z0-9-]{0,60})?$')
 COMPOSE_LABEL = 'com.docker.compose.project'
 ROOT_MARKERS = ('candidate.json', 'jitsi-base.yaml', 'compose.yaml', 'images.json')
+
+
+def is_cloudmeet_image(item):
+    return bool(PRODUCT_IMAGE_RE.fullmatch(item.get('Repository', '')))
 
 
 def parse_jdbc(url):
@@ -128,17 +132,19 @@ def check_fingerprint(host, port, accepted, scan_output):
 def apply_commands(project, root, postgres, db_user, db_password, image_ids=()):
     """Ordered destructive commands for one validated wipe; runner executes them remotely."""
     commands = [
-        f'docker rm -f $(docker ps -aq --filter label={COMPOSE_LABEL}={project})',
-        f'docker volume rm $(docker volume ls -q --filter label={COMPOSE_LABEL}={project})',
-        f'docker network rm $(docker network ls -q --filter label={COMPOSE_LABEL}={project})',
-        # Remove tags one by one: an image ID referenced by multiple tags refuses
-        # plain `docker rmi <id>` (observed on 118.193.36.35 with r19/r22).
-        'docker images --format "{{.Repository}}:{{.Tag}}" --filter "reference=cloudmeet/*" | xargs -r docker rmi',
+        f'ids=$(docker ps -aq --filter label={COMPOSE_LABEL}={project}); if [ -n "$ids" ]; then docker rm -f $ids; fi',
+        f'volumes=$(docker volume ls -q --filter label={COMPOSE_LABEL}={project}); if [ -n "$volumes" ]; then docker volume rm $volumes; fi',
+        f'networks=$(docker network ls -q --filter label={COMPOSE_LABEL}={project}); if [ -n "$networks" ]; then docker network rm $networks; fi',
     ]
+    commands.append(
+        "image_ids=$(docker images --format '{{.ID}} {{.Repository}}' | "
+        "awk '$2 ~ /(^|\\/)cloudmeet-[a-z-]+$/ {print $1}' | sort -u); "
+        'if [ -n "$image_ids" ]; then docker rmi $image_ids; fi')
     if image_ids:
         # Untagged images referenced only by ID (e.g. freshly loaded r67 images)
         # do not match the reference filter above and would survive as residue.
-        commands.append('docker rmi ' + ' '.join(sorted(set(image_ids))))
+        for image in sorted(set(image_ids)):
+            commands.append(f'if docker image inspect "{image}" >/dev/null 2>&1; then docker rmi "{image}"; fi')
     commands.append(f'rm -rf -- "{root}"')
     if postgres:
         host, port, database = postgres
@@ -152,7 +158,8 @@ def verify_commands(project, root, image_ids=()):
     commands = [
         f'test -z "$(docker ps -aq --filter label={COMPOSE_LABEL}={project})"',
         f'test -z "$(docker volume ls -q --filter label={COMPOSE_LABEL}={project})"',
-        'test -z "$(docker images -q --filter reference=cloudmeet/*)"',
+        "test -z \"$(docker images --format '{{.ID}} {{.Repository}}' | "
+        "awk '$2 ~ /(^|\\/)cloudmeet-[a-z-]+$/ {print $1}' | sort -u)\"",
         f'test ! -e "{root}"',
     ]
     commands += [f'test -z "$(docker images -q {image})"' for image in sorted(set(image_ids))]
@@ -209,7 +216,7 @@ def collect_inventory(args, runner):
     project_containers = group_containers(containers).get(project, [])
     volumes = sorted(probe(f'docker volume ls -q --filter label={COMPOSE_LABEL}={project}').stdout.split())
     images = [json.loads(line) for line in probe('docker images --format "{{json .}}"').stdout.splitlines() if line.strip()]
-    product_images = [item for item in images if PRODUCT_IMAGE_RE.match(item.get('Repository', '') + ':')]
+    product_images = [item for item in images if is_cloudmeet_image(item)]
     mgr = _env_values(probe, f'{root}/jitsi-mgr.env',
                       ['JITSI_MGR_DB_URL', 'JITSI_MGR_DB_USER', 'JITSI_MGR_DB_PASSWORD'])
     if not mgr.get('JITSI_MGR_DB_URL'):

@@ -13,7 +13,7 @@ description: Use when completely wiping a running CloudMeet instance from a Linu
 
 ## 范围
 
-- **清除**：compose project 全部容器（包括项目内 PostgreSQL）；带 `com.docker.compose.project` 标签的卷（包括 PostgreSQL 数据卷、caddy_data/caddy_config）；`cloudmeet/*` 镜像；实例根目录整体（含 `.env` 秘密、`data/`、`host-control` CA 与 gateway 证书）。删除项目 PostgreSQL 容器及数据卷不需要连接数据库或执行 SQL。
+- **清除**：compose project 全部容器（包括项目内 PostgreSQL）；带 `com.docker.compose.project` 标签的卷（包括 PostgreSQL 数据卷、caddy_data/caddy_config）；CloudMeet 镜像（包括 `cloudmeet/*` 和 `ghcr.io/<owner>/cloudmeet-*` 仓库中的无 tag 镜像）；实例根目录整体（含 `.env` 秘密、`data/`、`host-control` CA 与 gateway 证书）。删除项目 PostgreSQL 容器及数据卷不需要连接数据库或执行 SQL。
 - **外置 PostgreSQL**：只有 jitsi-mgr 明确配置为独立的 PostgreSQL 服务时，才额外清理其专用 schema；必须确认 JDBC URL 为 postgres 且库名含 `jitsi`，使用实例凭据。配置缺失或无法识别时，不要猜测或连接；报告为未识别的外置目标。Compose 内 PostgreSQL 的数据清理由项目卷处理。
 - **保留**：包外 target.env（重装复用）、Docker Engine、一切非 CloudMeet 资源。
 - **不做**：备份（用户明确选择不备份）、全局 prune、客户端 CA 信任处理、重装或其验证。
