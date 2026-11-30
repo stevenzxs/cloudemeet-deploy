@@ -10,7 +10,7 @@
     },
     "api": {
       "repository": "https://github.com/stevenzxs/jitsi-meet-api.git",
-      "commit": "632c247064b14fe5cd9b8806ed42cb8fb45adcba"
+      "commit": "e2e09202abbc99e93e03830a31a904eac7e70c85"
     },
     "jitsi-mgr": {
       "repository": "https://github.com/stevenzxs/jitsi-mgr.git",
