@@ -122,7 +122,7 @@ class ServerWorkflowStructureTests(unittest.TestCase):
             self.assertTrue(path.is_file(), f'missing release input: {path}')
 
         compose = yaml.safe_load(compose_path.read_text(encoding='utf-8'))
-        self.assertEqual(sorted(compose['services']), sorted((*SERVICES, 'postgres')))
+        self.assertEqual(sorted(compose['services']), sorted((*SERVICES, 'postgres', 'api-postgres')))
         image_services = set()
         for name, service in compose['services'].items():
             self.assertNotIn('build', service)
@@ -140,6 +140,18 @@ class ServerWorkflowStructureTests(unittest.TestCase):
         self.assertTrue(any(v.startswith('jitsi-mgr-postgres-data:') for v in postgres['volumes']))
         self.assertIn('jitsi-mgr-postgres-data', compose['volumes'])
         self.assertIn('healthcheck', postgres)
+        api_postgres = compose['services']['api-postgres']
+        self.assertEqual(api_postgres['environment']['POSTGRES_DB'], 'jitsi_meet')
+        self.assertEqual(api_postgres['environment']['POSTGRES_USER'], 'jitsi_meet')
+        self.assertEqual(api_postgres['environment']['POSTGRES_PASSWORD'], '${API_POSTGRES_PASSWORD:?generate a unique secret}')
+        self.assertTrue(any(v.startswith('api-postgres-data:') for v in api_postgres['volumes']))
+        self.assertIn('api-postgres-data', compose['volumes'])
+        self.assertIn('healthcheck', api_postgres)
+        api = compose['services']['api']
+        self.assertEqual(api['environment']['JITSI_MEET_DB_URL'], 'jdbc:postgresql://api-postgres:5432/jitsi_meet')
+        self.assertEqual(api['environment']['JITSI_MEET_DB_USERNAME'], 'jitsi_meet')
+        self.assertEqual(api['environment']['JITSI_MEET_DB_PASSWORD'], '${API_POSTGRES_PASSWORD:?generate a unique secret}')
+        self.assertEqual(api['depends_on']['api-postgres']['condition'], 'service_healthy')
         manager = compose['services']['jitsi-mgr']
         self.assertEqual(manager['environment']['SPRING_DATASOURCE_URL'], 'jdbc:postgresql://postgres:5432/jitsi_mgr')
         self.assertEqual(manager['environment']['SPRING_DATASOURCE_DRIVER_CLASS_NAME'], 'org.postgresql.Driver')
@@ -166,6 +178,7 @@ class ServerWorkflowStructureTests(unittest.TestCase):
         config = env_path.read_text(encoding='utf-8')
         self.assertNotRegex(config, r'(?im)^(?:\w*(?:PASSWORD|SECRET|TOKEN|PRIVATE_KEY)\w*)=(?!REPLACE_WITH_RANDOM_SECRET$).+\S')
         self.assertRegex(config, r'(?m)^JITSI_MGR_DB_PASSWORD=\s*$')
+        self.assertRegex(config, r'(?m)^API_POSTGRES_PASSWORD=REPLACE_WITH_RANDOM_SECRET$')
         docs = install_path.read_text(encoding='utf-8')
         self.assertIn('origin', docs.lower())
         self.assertIn('TLS', docs)
@@ -174,8 +187,25 @@ class ServerWorkflowStructureTests(unittest.TestCase):
         self.assertIn('root.crt', docs)
         self.assertIn('chmod 0644', docs)
         self.assertIn('JITSI_MGR_DB_PASSWORD', docs)
+        self.assertIn('API_POSTGRES_PASSWORD', docs)
+        self.assertIn('api-postgres-data', docs)
         self.assertLess(docs.index('docker compose -f compose.yaml up -d gateway'), docs.index('docker cp'))
         self.assertLess(docs.index('docker cp'), docs.index('up -d prosody'))
+
+    def test_deploy_compose_uses_the_same_postgres_only_api_contract(self):
+        compose = yaml.safe_load((REPO / 'config' / 'docker-compose.yml').read_text(encoding='utf-8'))
+        api = compose['services']['api']
+        self.assertEqual(api['environment']['JITSI_MEET_DB_URL'], 'jdbc:postgresql://api-postgres:5432/jitsi_meet')
+        self.assertEqual(api['environment']['JITSI_MEET_DB_USERNAME'], 'jitsi_meet')
+        self.assertEqual(api['environment']['JITSI_MEET_DB_PASSWORD'], '${API_POSTGRES_PASSWORD:?generate a unique secret}')
+        self.assertEqual(api['depends_on']['api-postgres']['condition'], 'service_healthy')
+        api_postgres = compose['services']['api-postgres']
+        self.assertEqual(api_postgres['environment']['POSTGRES_DB'], 'jitsi_meet')
+        self.assertEqual(api_postgres['environment']['POSTGRES_USER'], 'jitsi_meet')
+        self.assertEqual(api_postgres['environment']['POSTGRES_PASSWORD'], '${API_POSTGRES_PASSWORD:?generate a unique secret}')
+        self.assertTrue(any(v.startswith('api-postgres-data:') for v in api_postgres['volumes']))
+        self.assertIn('api-postgres-data', compose['volumes'])
+        self.assertIn('healthcheck', api_postgres)
 
     def test_caddy_handle_blocks_open_on_their_own_line(self):
         for path in (

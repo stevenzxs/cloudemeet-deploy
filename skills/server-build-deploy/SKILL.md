@@ -40,6 +40,7 @@ description: Use when the user requests a standalone CloudMeet server-side conta
 - `images.json`：八服务 GHCR digest 固定引用、批次、Run/attempt、部署提交，状态 `PUBLISHED_NOT_DEPLOYED`。
 - `jitsi-mgr-ui.tar.gz`：由同批 gateway/Caddy 静态托管的前端资产。
 - Compose、非秘密环境模板、TLS 模式对应 Caddyfile 与安装说明：与同批镜像清单一起校验和发布。
+- `api` 使用专用 PostgreSQL 数据库 `jitsi_meet` 与独立持久卷 `api-postgres-data`；不得配置 SQLite 或与 `jitsi-mgr` 共用数据库。API 等待该 PostgreSQL 健康后启动，凭据由 `API_POSTGRES_PASSWORD` 提供。
 - `<service>-build-evidence.json` × 8：各服务构建证据（源码 commit、镜像 ID/产物摘要、架构）。
 - `SHA256SUMS`：上述全部资产摘要。
 
