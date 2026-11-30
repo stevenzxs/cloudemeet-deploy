@@ -2,7 +2,7 @@
   "services": {
     "web": {
       "repository": "https://github.com/stevenzxs/jitsi-meet.git",
-      "commit": "e92f3b2050de8e19886ab95ffa1fa723c4177ee3"
+      "commit": "7f2927d280bf2c9447186acd58d1e0a599f65f64"
     },
     "app-web": {
       "repository": "https://github.com/stevenzxs/jitsi-meet-web.git",
