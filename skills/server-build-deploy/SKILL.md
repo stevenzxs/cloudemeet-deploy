@@ -29,7 +29,7 @@ description: Use when the user requests a standalone CloudMeet server-side conta
 
 ## 构建入口（GitHub Actions `build-server.yml`）
 
-1. 核对配置仓库分支与工作区干净后同步 `origin/main`；记录实际 `material_commit`（完整 SHA，必须等于 workflow 提交）。
+1. **统一使用 `main` 分支**：确认配置仓库 GitHub 默认分支为 `main`，且本地工作区干净；执行 `git fetch origin main`，切换到本地 `main`（若不存在则从 `origin/main` 建立），再以 `git merge --ff-only origin/main` 同步。若当前分支不是 `main`，不得在存在未提交改动时切换；若无法快进或远端默认分支不是 `main`，停止并报告，不得改用旧分支或强制覆盖。同步后记录 `material_commit`（完整 SHA，必须等于 workflow 提交）。
 2. `workflow_dispatch` 输入：`expected_tls_mode`（默认 `private-ca`）、`expected_origin`、`material_commit`、`architecture`（默认 `amd64`）、`publish_images`。
 3. `version` job：调用服务端专属分配器，输出 assignment 与 origin 契约。
 4. `build` job（按架构原生 runner，八服务矩阵）：检出 deploy@material_commit 与对应源码@固定 commit → `tools/build-service.sh <service>` 完成八镜像构建；`jitsi-mgr` 同时生成 Caddy 托管的前端静态归档 → `docker save` tar.gz + `build-evidence.json` → artifact 保留 14 天。
