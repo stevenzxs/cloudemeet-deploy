@@ -7,19 +7,19 @@
   "previous_android_code": 1021000,
   "previous_msi_version": "1.0.21",
   "approved": true,
-  "current_revision": 76,
+  "current_revision": 77,
   "last_allocation": {
-    "run_id": "46442788073",
+    "run_id": "46448021785",
     "attempt": 1,
     "record": {
       "namespace": "cloudmeet-server-v1",
-      "policy_sha256": "fa332d9cb65d95be154c13b28a5d0865152cf9044f910eb1276885c483778331",
+      "policy_sha256": "7d2822434b3f66e1811e5b73efa3bf768537c105ffd9dbe35632d11f0d7c53da",
       "request": {
         "repository": "stevenzxs/cloudemeet-deploy",
         "workflow": "stevenzxs/cloudemeet-deploy/.github/workflows/build-server.yml@refs/heads/main",
-        "run_id": "46442788073",
-        "configuration_sha": "af0c4888ea115e787bc3a6f5db1ce6db4fd7561b",
-        "task": "actions-46442788073",
+        "run_id": "46448021785",
+        "configuration_sha": "ae73cde06863257511b4fc52495f18cae80f5475",
+        "task": "actions-46448021785",
         "scope": [
           "server"
         ],
@@ -37,16 +37,16 @@
         }
       },
       "versions": {
-        "revision": 76,
-        "server_version": "11248.0.1+r76",
-        "server_tag": "11248.0.1-r76",
-        "client_version": "1.0.21+r76",
-        "android_code": 1021760,
-        "msi_version": "1.0.970",
-        "pe_version": "1.0.970.0",
+        "revision": 77,
+        "server_version": "11248.0.1+r77",
+        "server_tag": "11248.0.1-r77",
+        "client_version": "1.0.21+r77",
+        "android_code": 1021770,
+        "msi_version": "1.0.980",
+        "pe_version": "1.0.980.0",
         "version_formula": 2
       },
-      "allocation_sha256": "43dc3208dc7c22bf6538b62ab88ad5ccc947f3f48b6dd70dde515734088980e5"
+      "allocation_sha256": "eceee76fbe357078233e4da5291f2de6780610cc6090344d0cd9ce12e357669e"
     }
   }
 }
