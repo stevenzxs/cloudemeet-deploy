@@ -221,9 +221,11 @@ def collect_inventory(args, runner):
                            if (container.get('service') or '').lower() in ('postgres', 'postgresql')
                            or (container.get('image') or '').lower().split(':', 1)[0].endswith('/postgres')
                            or (container.get('image') or '').lower().startswith('postgres:')]
+    postgres_volumes = [volume for volume in volumes if 'postgres' in volume.lower()]
     return {'host': args.host, 'hostname': hostname, 'fingerprint': fingerprint, 'root': root,
             'project': project, 'containers': project_containers,
             'postgres_container': postgres_containers,
+            'postgres_volumes': postgres_volumes,
             'volumes': volumes, 'images': product_images,
             'container_image_ids': sorted({c['image'] for c in project_containers if c.get('image')}),
             'postgres': list(postgres) if postgres else None,

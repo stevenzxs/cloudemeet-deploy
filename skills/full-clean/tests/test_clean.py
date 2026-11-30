@@ -208,6 +208,7 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(len(report['images']), 1)
         self.assertEqual(report['postgres'], ['db', 5432, 'jitsi_mgr'])
         self.assertEqual(report['postgres_container'], [])
+        self.assertEqual(report['postgres_volumes'], [])
         self.assertNotIn('apply', report)
 
     def test_postgres_container_is_explicit_and_password_is_not_printed(self):
@@ -215,13 +216,19 @@ class FlowTests(unittest.TestCase):
                                'Labels': 'com.docker.compose.project=cloudmeet,com.docker.compose.service=postgres,'
                                          'com.docker.compose.project.working_dir=/opt/cloudmeet'})
         runner, _ = self.dispatch(ps=container('cloudmeet', 'api', '/opt/cloudmeet') + '\n' + postgres + '\n')
+        def with_postgres_volume(argv, **kwargs):
+            command = ' '.join(map(str, argv))
+            if 'docker volume ls' in command:
+                return ok(argv, 'cloudmeet_jitsi-mgr-postgres-data\n')
+            return runner(argv, **kwargs)
         import io, contextlib
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            clean.main(['--local', '--instance-root', '/srv/cm/prod'], runner=runner)
+            clean.main(['--local', '--instance-root', '/srv/cm/prod'], runner=with_postgres_volume)
         report = json.loads(out.getvalue())
         self.assertEqual(len(report['postgres_container']), 1)
         self.assertEqual(report['postgres_container'][0]['service'], 'postgres')
+        self.assertEqual(report['postgres_volumes'], ['cloudmeet_jitsi-mgr-postgres-data'])
         self.assertNotIn('db_password', report)
         self.assertNotIn('secret', out.getvalue())
 
