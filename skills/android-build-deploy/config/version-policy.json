@@ -5,5 +5,37 @@
   "android_base_code": 1021,
   "previous_android_code": 1021,
   "approved": true,
-  "current_revision": 63
+  "current_revision": 64,
+  "last_allocation": {
+    "run_id": "46368956034",
+    "attempt": 1,
+    "record": {
+      "namespace": "cloudmeet-android-v1",
+      "policy_sha256": "35a45684fd144d5433341c665f499be3fe9f0dcb6e88f31ded7452766faec005",
+      "request": {
+        "repository": "stevenzxs/cloudemeet-deploy",
+        "workflow": "stevenzxs/cloudemeet-deploy/.github/workflows/build-android.yml@refs/heads/main",
+        "run_id": "46368956034",
+        "configuration_sha": "15ea81be21a1025b562d21cf6523dd9ec9e11ef8",
+        "task": "actions-46368956034",
+        "scope": [
+          "android"
+        ],
+        "sources": {
+          "android": "b68b79e14ef290bd85873eb87056aade1375a706"
+        }
+      },
+      "versions": {
+        "revision": 64,
+        "server_version": "11248.0.1+r64",
+        "server_tag": "11248.0.1-r64",
+        "client_version": "1.0.21+r64",
+        "android_code": 1021640,
+        "msi_version": "1.0.850",
+        "pe_version": "1.0.850.0",
+        "version_formula": 2
+      },
+      "allocation_sha256": "7e1bebd7527117400baed5c7de530e7518cdfba087522e94b059d068fcfdf44e"
+    }
+  }
 }
