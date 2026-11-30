@@ -66,7 +66,7 @@ class ServerWorkflowStructureTests(unittest.TestCase):
         self.assertEqual(sorted(sources['services']), sorted(SERVICES))
         for entry in sources['services'].values():
             self.assertRegex(entry['commit'], r'^[0-9a-f]{40}$')
-        self.assertEqual(sources['services']['web']['commit'], 'e92f3b2050de8e19886ab95ffa1fa723c4177ee3')
+        self.assertEqual(sources['services']['web']['commit'], '7f2927d280bf2c9447186acd58d1e0a599f65f64')
         self.assertEqual(sources['services']['prosody']['commit'], '41b9919daf1e1df3ea6fe900dc5bed38270c0585')
         self.assertIn(".services[\"${{ matrix.service }}\"]", self.text)
         self.assertIn('Assert checkout matches source lock', self.text)
@@ -266,10 +266,17 @@ class ServerWorkflowStructureTests(unittest.TestCase):
         publish = self.text[self.text.index('  publish:'):]
         for asset in ('compose.yaml', '.env.example', 'Caddyfile.public-acme', 'Caddyfile.private-ca', 'jitsi-mgr-ui.tar.gz', 'INSTALL.md'):
             self.assertIn(asset, publish)
-        self.assertLess(publish.index('INSTALL.md'), publish.index('sha256sum * > SHA256SUMS'))
+        self.assertLess(publish.index('INSTALL.md'), publish.index('find . -maxdepth 1 -type f ! -name SHA256SUMS'))
         self.assertIn('images.json', publish)
         self.assertIn('actions/checkout@', self.text[self.text.index('  publish:'):])
         self.assertIn("len(images) != 8", publish)
+
+    def test_hidden_env_template_is_manifested_and_uploaded(self):
+        publish = self.text[self.text.index('  publish:'):]
+        self.assertIn('find . -maxdepth 1 -type f ! -name SHA256SUMS', publish)
+        self.assertIn('find "$release_dir" -maxdepth 1 -type f -print0', publish)
+        self.assertIn('gh release upload "$tag" "${release_assets[@]}"', publish)
+        self.assertIn('templates/.env.example', publish)
 
 if __name__ == '__main__':
     unittest.main()
