@@ -10,6 +10,7 @@ import base64
 import hashlib
 import json
 import re
+import shlex
 import subprocess
 import sys
 
@@ -254,6 +255,16 @@ def execute_wipe(args, inventory, runner):
           'External target.env preserved; reinstall is a separate action and is NOT performed.')
 
 
+def execute_root_removal(args, runner):
+    """Remove only an explicitly named instance root after a partial wipe."""
+    root = validate_instance_root(args.instance_root)
+    probe = lambda command: _local(command, runner) if getattr(args, 'local', False) else _ssh(args, command, runner)
+    quoted_root = shlex.quote(root)
+    probe(f'rm -rf -- {quoted_root}')
+    probe(f'test ! -e {quoted_root}')
+    print('INSTANCE_ROOT_REMOVED: ' + root)
+
+
 def main(argv=None, runner=subprocess.run):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--host', default='localhost')
@@ -265,12 +276,27 @@ def main(argv=None, runner=subprocess.run):
                         help='Explicit compose project name (re-run after a partial wipe, '
                              'when containers are already gone)')
     parser.add_argument('--accept-fingerprint')
+    parser.add_argument('--remove-instance-root-only', action='store_true',
+                        help='Target only the validated instance root after a partial wipe; with --apply, remove it without marker/resource inventory')
     parser.add_argument('--local', dest='local', action='store_true', default=True,
                         help='Run on the target machine itself (default); no SSH, no host key check')
     parser.add_argument('--remote', dest='local', action='store_false',
                         help='Probe the target over SSH instead of running locally')
     parser.add_argument('--apply', action='store_true', help='Execute the wipe; without it only inventory is printed')
     args = parser.parse_args(argv)
+    if args.remove_instance_root_only:
+        if not args.local:
+            scan = runner(['ssh-keyscan', '-T', '10', '-p', str(args.port), '-t', 'rsa,ed25519', args.host],
+                          capture_output=True, text=True)
+            if scan.returncode != 0 or not scan.stdout.strip():
+                raise ValueError('Host key scan failed: ' + (scan.stderr or '')[:1000])
+            check_fingerprint(args.host, args.port, args.accept_fingerprint, scan.stdout)
+        root = validate_instance_root(args.instance_root)
+        if args.apply:
+            execute_root_removal(args, runner)
+        else:
+            print(json.dumps({'root': root, 'operation': 'remove-instance-root-only', 'apply': False}, indent=2))
+        return
     inventory = collect_inventory(args, runner)
     report = {key: value for key, value in inventory.items() if not key.startswith('_')}
     print(json.dumps(report, indent=2))

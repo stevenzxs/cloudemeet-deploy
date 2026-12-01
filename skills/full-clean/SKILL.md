@@ -35,6 +35,20 @@ description: Use when completely wiping a running CloudMeet instance from a Linu
 
 3. **执行清除**：同一命令加 `--apply`。按清单顺序执行（容器→卷→网络→镜像→实例根；如存在已识别的外置 postgres 目标，再处理其 schema），结束后自动验证零残留并输出 `READY_FOR_REINSTALL`。
 
+### 中断后只删除剩余实例目录
+
+如果此前完整清除已完成容器、项目卷和 CloudMeet 镜像的删除，但实例根目录未删除或删除前进程中断，可使用目录专用模式完成最后一步。该模式只作用于 `--instance-root` 指定的路径，不检查实例标记或 `data/` 是否存在，也不触碰 Docker 资源；仍保留危险路径校验。远程模式仍要求 host key 指纹核验。
+
+```bash
+# 先检查命令参数和目标路径；不执行删除
+python3 -B clean.py --instance-root /opt/cloudmeet --remove-instance-root-only
+
+# 明确执行精确的 rm -rf -- /opt/cloudmeet，并验证路径已不存在
+python3 -B clean.py --instance-root /opt/cloudmeet --remove-instance-root-only --apply
+```
+
+此模式只适用于已完成资源清理后的中断收尾，不替代常规只读盘点和清单确认；`--apply` 必须明确提供。
+
 ## 必须停止并报告的情形
 
 - `--remote` 模式下 SSH 不通、指纹缺失或不匹配。
