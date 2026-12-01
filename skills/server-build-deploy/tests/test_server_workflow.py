@@ -67,7 +67,7 @@ class ServerWorkflowStructureTests(unittest.TestCase):
         self.assertEqual(sorted(sources['services']), sorted(SERVICES))
         for entry in sources['services'].values():
             self.assertRegex(entry['commit'], r'^[0-9a-f]{40}$')
-        self.assertEqual(sources['services']['web']['commit'], '825cbe9d2105e590b5d138297379399f0f9b840e')
+        self.assertEqual(sources['services']['web']['commit'], 'f3574198d69b5bc75c5b49ef8a41127587eea1b8')
         self.assertEqual(sources['services']['api']['commit'], 'e2e09202abbc99e93e03830a31a904eac7e70c85')
         self.assertEqual(sources['services']['prosody']['commit'], '41b9919daf1e1df3ea6fe900dc5bed38270c0585')
         self.assertIn(".services[\"${{ matrix.service }}\"]", self.text)
