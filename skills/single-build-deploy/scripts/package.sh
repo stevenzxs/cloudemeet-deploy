@@ -30,12 +30,15 @@ deployment_commit=$(git -C "$repo" rev-parse HEAD)
 (cd "$repo/../..")
 export VERSION BATCH DEPLOYMENT_COMMIT="$deployment_commit"
 : "${VERSION_RECORD:?Bound version allocation record required}"
-python3 -B - "$VERSION_RECORD" "$repo/sources.json" <<'PY'
+python3 -B - "$VERSION_RECORD" "$repo/sources.json" "${TARGET_SOURCE_COMMIT:-}" "${2:-}" <<'PY'
 import json,os,sys
 r=json.load(open(sys.argv[1])); s=json.load(open(sys.argv[2]))
 assert r['versions']['server_version']==os.environ['VERSION'], 'Version assignment mismatch'
+target=sys.argv[4]
 for name,item in s['services'].items():
-    assert r['request']['sources'].get(name)==item['commit'], 'Source allocation mismatch'
+    expected=os.environ.get('TARGET_SOURCE_COMMIT') if name==target else None
+    if not expected: expected=item['commit']
+    assert r['request']['sources'].get(name)==expected, 'Source allocation mismatch'
 PY
 
 
@@ -52,6 +55,7 @@ checkout_source() {
     local service=$1 destination=$2 commit url
     commit=$(source_field "$service" commit)
     url=$(source_field "$service" repository)
+    if [[ $service == "${SERVICE:-}" && -n "${TARGET_SOURCE_COMMIT:-}" ]]; then commit=$TARGET_SOURCE_COMMIT; fi
     [[ $commit =~ ^[0-9a-f]{40}$ && $url == https://github.com/* ]] || die 'Invalid source lock'
     git init -q "$destination"
     git -C "$destination" fetch --depth=1 "$url" "$commit"
@@ -61,6 +65,7 @@ checkout_source() {
 
 build_service() (
     service=${1:?Missing service}
+    export SERVICE="$service"
     case "$service" in gateway|app-web|api|web|prosody|jicofo|jvb) ;; *) die 'Unknown service';; esac
     work=$(mktemp -d)
     trap 'rm -rf -- "$work"' EXIT
@@ -69,6 +74,7 @@ build_service() (
     checkout_source "$service" "$work/source"
 
     SOURCE_COMMIT=$(source_field "$service" commit)
+    [[ $service != "${SERVICE:-}" || -z "${TARGET_SOURCE_COMMIT:-}" ]] || SOURCE_COMMIT=$TARGET_SOURCE_COMMIT
     export SOURCE_COMMIT SERVICE="$service"
     context=$work/context
     source=$work/source
@@ -208,6 +214,7 @@ def digest(path):
         for block in iter(lambda:f.read(1024*1024), b''): h.update(block)
     return h.hexdigest()
 sources=json.loads(sourcefile.read_text())
+sources['services'][service]['commit']=os.environ['SOURCE_COMMIT']
 record={'service':service,'version':os.environ['VERSION'],'batch':os.environ['BATCH'],
          'version_assignment':json.loads(pathlib.Path(os.environ['VERSION_RECORD']).read_text()),
         'run_id':os.environ['GITHUB_RUN_ID'],'attempt':os.environ['GITHUB_RUN_ATTEMPT'],

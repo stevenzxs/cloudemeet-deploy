@@ -86,9 +86,14 @@ def derive_patch(policy, revision, patch):
                 android_code=code, msi_version=msi, pe_version=msi + '.0')
 
 
-def build_record(policy, identities, base_revision, target, context, patch):
+def build_record(policy, identities, base_revision, target, context, patch, target_source_commit=None):
     if target not in TARGETS:
         raise ValueError('Unknown patch target: ' + str(target))
+    if target_source_commit is not None:
+        if target not in SERVICES or not re.fullmatch(r'[0-9a-f]{40}', str(target_source_commit)):
+            raise ValueError('Resolved full target source commit required for server patch')
+        identities = dict(identities)
+        identities[target] = target_source_commit
     if (not isinstance(identities, dict) or not identities
             or any(not re.fullmatch(r'[0-9a-f]{40}', str(v)) for v in identities.values())):
         raise ValueError('Pinned component sources required')
@@ -325,6 +330,7 @@ def main(argv=None):
     allocate = commands.add_parser('allocate')
     allocate.add_argument('--base-revision', type=int, required=True)
     allocate.add_argument('--target', required=True, choices=TARGETS)
+    allocate.add_argument('--target-source-commit')
     allocate.add_argument('--output', type=Path, required=True)
     check = commands.add_parser('check-base')
     check.add_argument('--base-revision', type=int, required=True)
@@ -338,8 +344,10 @@ def main(argv=None):
     if args.command == 'allocate':
         env = os.environ
         sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
-        if sha != env.get('MATERIAL_SHA'):
-            raise ValueError('Workflow/material SHA mismatch')
+        if sha != env.get('GITHUB_SHA'):
+            raise ValueError('Workflow/deployment material SHA mismatch')
+        if args.target in SERVICES and not re.fullmatch(r'[0-9a-f]{40}', str(args.target_source_commit or '')):
+            raise ValueError('Resolved target source main commit required')
         prefix = f"cloudmeet-{policy['server_baseline']}-r{args.base_revision}-patch."
         listed = _run(subprocess.run, ['gh', 'release', 'list', '--repo', REPOSITORY, '--limit', '1000',
                                        '--json', 'tagName'])
@@ -348,7 +356,8 @@ def main(argv=None):
                               dict(repository=env.get('GITHUB_REPOSITORY', REPOSITORY),
                                    workflow=env.get('GITHUB_WORKFLOW_REF', ''),
                                    run_id=env.get('GITHUB_RUN_ID', ''),
-                                   configuration_sha=sha), patch)
+                                   configuration_sha=sha), patch,
+                              target_source_commit=args.target_source_commit)
         args.output.write_text(json.dumps(record, indent=2) + '\n', encoding='utf-8')
         print(json.dumps(record))
     elif args.command == 'check-base':

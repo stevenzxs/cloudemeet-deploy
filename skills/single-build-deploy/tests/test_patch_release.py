@@ -90,6 +90,18 @@ class RecordTests(unittest.TestCase):
         unsigned.pop('allocation_sha256')
         self.assertEqual(record['allocation_sha256'], digest(unsigned))
 
+    def test_build_record_overrides_only_target_source_with_resolved_main_sha(self):
+        resolved = '9' * 40
+        record = patch_release.build_record(policy(), identities(), 45, 'app-web', context(), patch=1,
+                                            target_source_commit=resolved)
+        self.assertEqual(record['request']['sources']['app-web'], resolved)
+        self.assertEqual(record['request']['sources']['api'], identities()['api'])
+
+    def test_server_patch_requires_resolved_target_source_commit(self):
+        with self.assertRaises(ValueError):
+            patch_release.build_record(policy(), identities(), 45, 'app-web', context(), patch=1,
+                                       target_source_commit='invalid')
+
     def test_client_target_uses_client_scope(self):
         record = patch_release.build_record(policy(), identities(), 45, 'electron', context(), patch=2)
         self.assertEqual(record['request']['scope'], ['electron'])
@@ -194,15 +206,17 @@ class PublishTests(unittest.TestCase):
             archive.write_bytes(b'image-bytes')
             import hashlib
             sha = hashlib.sha256(b'image-bytes').hexdigest()
-            record = self.record('api')
+            resolved_source = '9' * 40
+            record = patch_release.build_record(policy(), identities(), 45, 'api', context(), patch=1,
+                                                target_source_commit=resolved_source)
             build = {'service': 'api', 'batch': '11248.0.2-r45-patch.1-123-1', 'version': '11248.0.2+r45-patch.1',
                      'run_id': '123', 'attempt': '1', 'deployment_commit': 'f' * 40, 'workflow_commit': 'f' * 40,
                      'platform': 'linux/amd64', 'archive': 'api.tar.gz', 'bytes': len(b'image-bytes'), 'sha256': sha,
                      'tag': 'cloudmeet/api:11248.0.2-r45-patch.1-123-1', 'image_id': 'sha256:' + 'b' * 64,
-                     'source': {'commit': 'a' * 40}, 'source_dirty': False, 'version_assignment': record}
+                      'source': {'commit': resolved_source}, 'source_dirty': False, 'version_assignment': record}
             (root / 'api.json').write_text(json.dumps(build))
             image = json.dumps([{'Id': 'sha256:' + 'b' * 64, 'Os': 'linux', 'Architecture': 'amd64',
-                                 'Config': {'Labels': {'org.opencontainers.image.revision': 'a' * 40,
+                                 'Config': {'Labels': {'org.opencontainers.image.revision': resolved_source,
                                                        'io.cloudmeet.batch': '11248.0.2-r45-patch.1-123-1'}}}])
             raw_manifest = json.dumps({'schemaVersion': 2, 'config': {'digest': 'sha256:' + 'b' * 64}})
             runner, calls = fake_runner([
@@ -247,15 +261,17 @@ class PublishTests(unittest.TestCase):
             archive.write_bytes(b'image-bytes')
             import hashlib
             sha = hashlib.sha256(b'image-bytes').hexdigest()
-            record = self.record('api')
+            resolved_source = '9' * 40
+            record = patch_release.build_record(policy(), identities(), 45, 'api', context(), patch=1,
+                                                target_source_commit=resolved_source)
             build = {'service': 'api', 'batch': '11248.0.2-r45-patch.1-123-1', 'version': '11248.0.2+r45-patch.1',
                      'run_id': '123', 'attempt': '1', 'deployment_commit': 'f' * 40, 'workflow_commit': 'f' * 40,
                      'platform': 'linux/amd64', 'archive': 'api.tar.gz', 'bytes': len(b'image-bytes'), 'sha256': sha,
                      'tag': 'cloudmeet/api:11248.0.2-r45-patch.1-123-1', 'image_id': 'sha256:' + 'b' * 64,
-                     'source': {'commit': 'a' * 40}, 'source_dirty': False, 'version_assignment': record}
+                      'source': {'commit': resolved_source}, 'source_dirty': False, 'version_assignment': record}
             (root / 'api.json').write_text(json.dumps(build))
             image = json.dumps([{'Id': 'sha256:' + 'b' * 64, 'Os': 'linux', 'Architecture': 'amd64',
-                                 'Config': {'Labels': {'org.opencontainers.image.revision': 'a' * 40,
+                                 'Config': {'Labels': {'org.opencontainers.image.revision': resolved_source,
                                                        'io.cloudmeet.batch': '11248.0.2-r45-patch.1-123-1'}}}])
             wrong_config = json.dumps({'schemaVersion': 2, 'config': {'digest': 'sha256:' + 'c' * 64}})
             runner, _ = fake_runner([

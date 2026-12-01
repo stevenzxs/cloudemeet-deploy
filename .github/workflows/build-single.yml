@@ -20,10 +20,6 @@ on:
         description: User-supplied HTTP(S) origin for this batch (DNS name or IP)
         type: string
         required: true
-      material_commit:
-        description: Reviewed full deployment configuration SHA (must equal workflow commit)
-        type: string
-        required: true
       architecture:
         description: Native target architecture (server targets only)
         type: choice
@@ -52,21 +48,35 @@ jobs:
     outputs:
       assignment: ${{ steps.record.outputs.assignment }}
       origin_contract: ${{ steps.origin.outputs.contract }}
+      source_commit: ${{ steps.source.outputs.commit }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ inputs.material_commit }}
+          ref: ${{ github.sha }}
           path: deploy
           persist-credentials: false
       - name: Verify reviewed materials
         env:
-          MATERIAL_SHA: ${{ inputs.material_commit }}
           EXPECTED_TLS_MODE: ${{ inputs.expected_tls_mode }}
           EXPECTED_ORIGIN: ${{ inputs.expected_origin }}
         run: |
-          test "$MATERIAL_SHA" = "$(git -C deploy rev-parse HEAD)"
-          test "$MATERIAL_SHA" = "$GITHUB_SHA"
+          test "$GITHUB_REF" = "refs/heads/main"
+          test "$GITHUB_SHA" = "$(git -C deploy rev-parse HEAD)"
           cd deploy && python3 -B skills/single-build-deploy/tools/tls_contract.py
+      - name: Resolve target source main commit
+        id: source
+        env:
+          TARGET: ${{ inputs.target }}
+        run: |
+          case "$TARGET" in
+            gateway|app-web|api|web|prosody|jicofo|jvb) ;;
+            *) echo "source_commit=not-applicable" >> "$GITHUB_OUTPUT"; exit 0 ;;
+          esac
+          read -r repository expected < <(python3 -c 'import json,sys; d=json.load(open(sys.argv[1],encoding="utf-8"))["services"][sys.argv[2]]; print(d["repository"],d["commit"])' "$GITHUB_WORKSPACE/deploy/skills/single-build-deploy/sources.json" "$TARGET")
+          commit=$(git ls-remote "$repository" refs/heads/main | awk 'NR==1 {print $1}')
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo 'Unable to resolve source main' >&2; exit 1; }
+          echo "repository=$repository" >> "$GITHUB_OUTPUT"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
       - name: Normalize user origin and retain DNS evidence
         id: origin
         env:
@@ -87,11 +97,13 @@ jobs:
       - name: Allocate patch identity (read-only numbering; no joint revision consumed)
         id: record
         env:
-          MATERIAL_SHA: ${{ inputs.material_commit }}
+          TARGET_SOURCE_COMMIT: ${{ steps.source.outputs.commit }}
           GH_TOKEN: ${{ github.token }}
         run: |
           cd deploy
-          python3 -B skills/single-build-deploy/tools/patch_release.py allocate --base-revision "${{ inputs.base_revision }}" --target "${{ inputs.target }}" --output "$VERSION_RECORD"
+          source_args=()
+          [[ "${{ inputs.target }}" == electron || "${{ inputs.target }}" == android ]] || source_args=(--target-source-commit "$TARGET_SOURCE_COMMIT")
+          python3 -B skills/single-build-deploy/tools/patch_release.py allocate --base-revision "${{ inputs.base_revision }}" --target "${{ inputs.target }}" "${source_args[@]}" --output "$VERSION_RECORD"
           echo "assignment=$(jq -c . "$VERSION_RECORD")" >> "$GITHUB_OUTPUT"
 
   build-server:
@@ -107,20 +119,26 @@ jobs:
       ALLOCATION_JSON: ${{ needs.version.outputs.assignment }}
       ORIGIN_CONTRACT_JSON: ${{ needs.version.outputs.origin_contract }}
       TARGET_ARCH: ${{ inputs.architecture }}
+      TARGET_SOURCE_COMMIT: ${{ needs.version.outputs.source_commit }}
     runs-on: ${{ inputs.architecture == 'amd64' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ inputs.material_commit }}
+          ref: ${{ github.sha }}
           path: deploy
           persist-credentials: false
       - name: Verify exact reviewed deployment materials
-        env:
-          MATERIAL_COMMIT: ${{ inputs.material_commit }}
         run: |
-          test "$MATERIAL_COMMIT" = "$(git -C deploy rev-parse HEAD)"
+          test "$GITHUB_SHA" = "$(git -C deploy rev-parse HEAD)"
           printf '%s' "$ALLOCATION_JSON" > "$VERSION_RECORD"
+      - name: Verify resolved source main identity
+        if: ${{ !contains(fromJSON('["electron","android"]'), inputs.target) }}
+        env:
+          TARGET: ${{ inputs.target }}
+          EXPECTED_SOURCE: ${{ needs.version.outputs.source_commit }}
+          ALLOCATION_JSON: ${{ needs.version.outputs.assignment }}
+        run: python3 -c 'import json,os; r=json.loads(os.environ["ALLOCATION_JSON"]); assert r["request"]["sources"][os.environ["TARGET"]]==os.environ["EXPECTED_SOURCE"], "Patch record/source main mismatch"'
       - name: Build the single target from pinned source
         run: bash deploy/skills/single-build-deploy/scripts/package.sh build "${{ inputs.target }}"
       - name: Retain build network audit
@@ -160,13 +178,13 @@ jobs:
           packages: platform-tools
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ inputs.material_commit }}
+          ref: ${{ github.sha }}
           path: deploy
           persist-credentials: false
       - name: Validate material identity and write batch configuration
         shell: pwsh
         env:
-          MATERIAL_SHA: ${{ inputs.material_commit }}
+          MATERIAL_SHA: ${{ github.sha }}
           CLIENT_TARGET: ${{ inputs.target }}
           EXPECTED_TLS_MODE: ${{ inputs.expected_tls_mode }}
           EXPECTED_ORIGIN: ${{ inputs.expected_origin }}
@@ -333,12 +351,12 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ inputs.material_commit }}
+          ref: ${{ github.sha }}
           path: deploy
           persist-credentials: false
       - name: Verify reviewed materials
         env:
-          MATERIAL_COMMIT: ${{ inputs.material_commit }}
+          MATERIAL_COMMIT: ${{ github.sha }}
         run: |
           test "$MATERIAL_COMMIT" = "$(git -C deploy rev-parse HEAD)"
           printf '%s' "$ALLOCATION_JSON" > "$VERSION_RECORD"
@@ -379,12 +397,12 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ inputs.material_commit }}
+          ref: ${{ github.sha }}
           path: deploy
           persist-credentials: false
       - name: Verify reviewed materials
         env:
-          MATERIAL_COMMIT: ${{ inputs.material_commit }}
+          MATERIAL_COMMIT: ${{ github.sha }}
         run: |
           test "$MATERIAL_COMMIT" = "$(git -C deploy rev-parse HEAD)"
           printf '%s' "$ALLOCATION_JSON" > "$VERSION_RECORD"

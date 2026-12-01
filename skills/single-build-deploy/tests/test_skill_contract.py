@@ -19,14 +19,16 @@ class SkillContractTests(unittest.TestCase):
             self.assertIn(service, self.text)
         self.assertIn('适用于七个服务', self.text)
         self.assertNotIn('jitsi-mgr', self.text)
-        self.assertIn('sources.json', self.text)
+        self.assertIn('GitHub', self.text)
+        self.assertIn('main', self.text)
 
-    def test_workflow_server_inputs_and_separate_authorization(self):
+    def test_workflow_inputs_and_request_authorization(self):
         for key in ('base_revision', 'target', 'expected_tls_mode', 'expected_origin',
-                    'material_commit', 'architecture', 'publish_images'):
+                    'architecture', 'publish_images'):
             self.assertIn(key, self.workflow)
             self.assertIn(key, self.text)
-        self.assertIn('authorization are separate', self.text)
+        self.assertIn('不再二次确认', self.text)
+        self.assertNotIn('material_commit', self.text)
 
     def test_deployment_is_digest_pinned_and_target_scoped(self):
         for term in ('digest', 'SSH profile', 'Compose', 'architecture',

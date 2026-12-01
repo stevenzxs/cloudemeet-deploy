@@ -28,7 +28,7 @@ class WorkflowStructureTests(unittest.TestCase):
     def test_dispatch_inputs_complete(self):
         inputs = self.doc[True]['workflow_dispatch']['inputs']
         for name in ('base_revision', 'target', 'expected_tls_mode', 'expected_origin',
-                     'material_commit', 'architecture', 'publish_images'):
+                     'architecture', 'publish_images'):
             self.assertIn(name, inputs, name)
         self.assertEqual(sorted(inputs['target']['options']), sorted(TARGETS))
         self.assertNotIn('jitsi-mgr', self.text)
@@ -75,6 +75,18 @@ class WorkflowStructureTests(unittest.TestCase):
         # No hardcoded 40-hex client commit in the workflow itself.
         self.assertIsNone(re.search(r'ref: [0-9a-f]{40}', self.text))
 
+    def test_server_patch_source_is_resolved_from_github_main(self):
+        self.assertNotIn('material_commit:', self.text)
+        self.assertIn('test "$GITHUB_REF" = "refs/heads/main"', self.text)
+        self.assertIn('git ls-remote', self.text)
+        self.assertIn('refs/heads/main', self.text)
+        self.assertIn('source_commit', self.text)
+        self.assertNotIn('Read pinned source commit from the reviewed sources lock', self.text)
+
+    def test_all_material_checkouts_use_workflow_commit(self):
+        self.assertNotIn('inputs.material_commit', self.text)
+        self.assertEqual(self.text.count('ref: ${{ github.sha }}'), 5)
+
     def test_no_legacy_or_shared_closure_references(self):
         self.assertNotIn('build-tools/', self.text)
         self.assertNotIn('revision-allocation.yml', self.text)
@@ -83,6 +95,10 @@ class WorkflowStructureTests(unittest.TestCase):
         self.assertIn('VERSION_RECORD', self.text)
         self.assertIn('patch-assignment.json', self.text)
         self.assertIn('skills/single-build-deploy/scripts/package.sh build', self.text)
+        package = (REPO / 'skills' / 'single-build-deploy' / 'scripts' / 'package.sh').read_text(encoding='utf-8')
+        self.assertIn('git -C "$destination" fetch --depth=1 "$url" "$commit"', package)
+        self.assertIn('TARGET_SOURCE_COMMIT', package)
+        self.assertIn("sources['services'][service]['commit']=os.environ['SOURCE_COMMIT']", package)
     def test_single_skill_does_not_reuse_other_skill_code(self):
         # Code remains self-contained; the single sanctioned data dependency is the
         # live joint revision counter owned by server-build-deploy.
