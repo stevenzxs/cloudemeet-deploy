@@ -17,19 +17,19 @@ class SkillContractTests(unittest.TestCase):
         self.assertIn('name: cloudmeet-single-build-deploy', self.text)
         for service in ('gateway', 'app-web', 'api', 'jitsi-mgr', 'web', 'prosody', 'jicofo', 'jvb'):
             self.assertIn(service, self.text)
-        self.assertIn('仅处理八个服务端服务', self.text)
-        self.assertIn('electron', self.text)
+        self.assertIn('适用于八个服务', self.text)
+        self.assertIn('sources.json', self.text)
 
     def test_workflow_server_inputs_and_separate_authorization(self):
         for key in ('base_revision', 'target', 'expected_tls_mode', 'expected_origin',
                     'material_commit', 'architecture', 'publish_images'):
             self.assertIn(key, self.workflow)
             self.assertIn(key, self.text)
-        self.assertIn('分别得到用户明确授权', self.text)
+        self.assertIn('authorization are separate', self.text)
 
     def test_deployment_is_digest_pinned_and_target_scoped(self):
-        for term in ('digest', 'SSH', 'Compose', 'docker compose up -d --no-deps',
-                     'do not update other services, delete data or volumes'):
+        for term in ('digest', 'SSH profile', 'Compose', 'architecture',
+                     'target service', 'health check'):
             self.assertIn(term, self.text)
 
     def test_build_workflow_references_are_present(self):
@@ -41,6 +41,13 @@ class SkillContractTests(unittest.TestCase):
 
     def test_generated_output_paths_are_not_required_in_git(self):
         self.assertIn('output/${{ inputs.target }}', self.workflow)
+
+    def test_skill_keeps_deployment_scope_minimal(self):
+        self.assertNotIn('database', self.text.lower())
+        self.assertNotIn('release-r', self.text)
+        self.assertNotIn('historical compose', self.text.lower())
+        self.assertIn('expected_origin', self.text)
+        self.assertIn('architecture', self.text)
 
 
 if __name__ == '__main__':
