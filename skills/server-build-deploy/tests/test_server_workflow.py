@@ -224,6 +224,8 @@ class ServerWorkflowStructureTests(unittest.TestCase):
 
     def test_deploy_compose_uses_the_same_postgres_only_api_contract(self):
         compose = yaml.safe_load((REPO / 'config' / 'docker-compose.yml').read_text(encoding='utf-8'))
+        web = compose['services']['web']
+        self.assertEqual(web['environment']['PUBLIC_URL'], '${PUBLIC_URL:?required}')
         api = compose['services']['api']
         self.assertEqual(api['environment']['JITSI_MEET_DB_URL'], 'jdbc:postgresql://api-postgres:5432/jitsi_meet')
         self.assertEqual(api['environment']['JITSI_MEET_DB_USERNAME'], 'jitsi_meet')

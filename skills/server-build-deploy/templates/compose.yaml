@@ -90,6 +90,7 @@ services:
       ENABLE_LETSENCRYPT: "0"
       ENABLE_AUTH: "1"
       AUTH_TYPE: jwt
+      PUBLIC_URL: ${PUBLIC_URL:?required}
       JWT_APP_ID: ${JWT_APP_ID:-cloudmeet}
       JWT_APP_SECRET: ${JWT_APP_SECRET:?generate a unique secret}
       XMPP_SERVER: prosody
