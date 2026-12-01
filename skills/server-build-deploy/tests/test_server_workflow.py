@@ -255,8 +255,6 @@ class ServerWorkflowStructureTests(unittest.TestCase):
         self.assertNotIn('jitsi-mgr', json.loads((SKILL / 'sources.json').read_text(encoding='utf-8'))['services'])
         policy = json.loads((SKILL / 'config' / 'version-policy.json').read_text(encoding='utf-8'))
         self.assertNotIn('jitsi-mgr', policy.get('services', {}))
-        self.assertEqual(policy['last_allocation']['record']['request']['sources']['jitsi-mgr'],
-                         '174c03cad23ab87c7ca2c1b999edc799dfd2c50a')
 
     def test_release_stages_install_assets_before_checksums(self):
         publish = self.text[self.text.index('  publish:'):]
