@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Minimal CloudMeet service builder for build-server.yml (fresh implementation,
 # not shared with the joint toolchain). Builds one service from a pinned source
-# checkout into output/<service>/ (image tar.gz + build-evidence.json, or
-# jitsi-mgr artifacts). No network audit, no registry absence probing.
+# checkout into output/<service>/ (image tar.gz + build-evidence.json).
 set -euo pipefail
 
 service="${1:?service name required}"
@@ -120,22 +119,6 @@ case "$service" in
       --build-arg "SERVICE=$service" -f "$SKILL_DIR/docker/java-service.Dockerfile" \
       -t "cloudmeet/$service:$BATCH" "$context"
     ;;
-  jitsi-mgr)
-    mvn_package "$SOURCE_DIR/jitsi-mgr-app"
-    backend_jars=("$SOURCE_DIR/jitsi-mgr-app/target/"jitsi-mgr-*.jar)
-    filtered=()
-    for jar in "${backend_jars[@]}"; do
-      [[ $jar == *-sources.jar || $jar == *-javadoc.jar ]] || filtered+=("$jar")
-    done
-    [[ ${#filtered[@]} == 1 && -s ${filtered[0]} ]] || { echo 'Expected one jitsi-mgr backend jar' >&2; exit 1; }
-    mkdir -p "$context/backend" "$context/frontend" "$out/artifacts"
-    cp "${filtered[0]}" "$context/backend/jitsi-mgr.jar"
-    printf 'REACT_APP_API_BASE_URL=/api/mgr/v1\nPUBLIC_URL=/api/mgr/ui\n' > "$SOURCE_DIR/jitsi-mgr-frontend/.env.production"
-    node_build "$SOURCE_DIR/jitsi-mgr-frontend" 'npm ci; npm run build'
-    cp -a "$SOURCE_DIR/jitsi-mgr-frontend/build/." "$context/frontend/"
-    cp "$context/backend/jitsi-mgr.jar" "$out/artifacts/jitsi-mgr.jar"
-    tar -czf "$out/artifacts/jitsi-mgr-ui.tar.gz" -C "$context/frontend" .
-    ;;
   *)
     echo "Unknown service: $service" >&2
     exit 1
@@ -147,11 +130,6 @@ case "$service" in
     docker build --platform "linux/$TARGET_ARCH" --progress plain "${labels[@]}" \
       --build-arg "RUNTIME_BASE=$runtime" --build-arg "SOURCE_COMMIT=$SOURCE_COMMIT" \
       -f "$SKILL_DIR/docker/$service.Dockerfile" -t "cloudmeet/$service:$BATCH" "$context"
-    ;;
-  jitsi-mgr)
-    docker build --platform "linux/$TARGET_ARCH" --progress plain "${labels[@]}" \
-      --build-arg "SOURCE_COMMIT=$SOURCE_COMMIT" --build-arg "VERSION=$VERSION" --build-arg "BATCH=$BATCH" \
-      -f "$SKILL_DIR/docker/jitsi-mgr.Dockerfile" -t "cloudmeet/$service:$BATCH" "$context"
     ;;
 esac
 docker save "cloudmeet/$service:$BATCH" | gzip -1 > "$out/$service.tar.gz"
@@ -180,7 +158,6 @@ if archive.exists():
     record.update(image_id=image['Id'], tag=f"cloudmeet/{service}:{os.environ['BATCH']}",
                   archive=archive.name, sha256=digest(archive))
 else:
-    record['files'] = {p.relative_to(out).as_posix(): digest(p)
-                       for p in (out / 'artifacts').rglob('*') if p.is_file()}
+    raise ValueError('Expected image archive for a server service')
 (out / 'build-evidence.json').write_text(json.dumps(record, indent=2) + '\n')
 PY

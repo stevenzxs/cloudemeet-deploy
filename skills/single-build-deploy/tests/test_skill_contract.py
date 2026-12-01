@@ -15,9 +15,10 @@ class SkillContractTests(unittest.TestCase):
 
     def test_skill_identity_and_server_only_scope(self):
         self.assertIn('name: cloudmeet-single-build-deploy', self.text)
-        for service in ('gateway', 'app-web', 'api', 'jitsi-mgr', 'web', 'prosody', 'jicofo', 'jvb'):
+        for service in ('gateway', 'app-web', 'api', 'web', 'prosody', 'jicofo', 'jvb'):
             self.assertIn(service, self.text)
-        self.assertIn('适用于八个服务', self.text)
+        self.assertIn('适用于七个服务', self.text)
+        self.assertNotIn('jitsi-mgr', self.text)
         self.assertIn('sources.json', self.text)
 
     def test_workflow_server_inputs_and_separate_authorization(self):

@@ -9,7 +9,7 @@ on:
       target:
         description: Single build target
         type: choice
-        options: [gateway, app-web, api, jitsi-mgr, web, prosody, jicofo, jvb, electron, android]
+        options: [gateway, app-web, api, web, prosody, jicofo, jvb, electron, android]
         required: true
       expected_tls_mode:
         description: Approved TLS mode for this batch's user-supplied origin
@@ -76,7 +76,7 @@ jobs:
           python3 -B deploy/skills/single-build-deploy/tools/origin_contract.py --output origin-contract.json
           echo "contract=$(jq -c . origin-contract.json)" >> "$GITHUB_OUTPUT"
       - name: Authenticate read-only to GHCR for base evidence
-        if: ${{ !contains(fromJSON('["electron","android","jitsi-mgr"]'), inputs.target) }}
+        if: ${{ !contains(fromJSON('["electron","android"]'), inputs.target) }}
         env:
           REGISTRY_TOKEN: ${{ github.token }}
         run: printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin

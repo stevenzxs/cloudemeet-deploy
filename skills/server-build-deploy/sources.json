@@ -12,10 +12,6 @@
       "repository": "https://github.com/stevenzxs/jitsi-meet-api.git",
       "commit": "e2e09202abbc99e93e03830a31a904eac7e70c85"
     },
-    "jitsi-mgr": {
-      "repository": "https://github.com/stevenzxs/jitsi-mgr.git",
-      "commit": "174c03cad23ab87c7ca2c1b999edc799dfd2c50a"
-    },
     "gateway": {
       "repository": "https://github.com/stevenzxs/caddy.git",
       "commit": "0d98caea58f794f88e709b1bef2880996a471bca"

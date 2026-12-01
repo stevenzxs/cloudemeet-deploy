@@ -1,4 +1,4 @@
-name: CloudMeet eight services build and publish
+name: CloudMeet seven services build and publish
 on:
   workflow_dispatch:
     inputs:
@@ -48,7 +48,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [gateway, app-web, api, jitsi-mgr, web, prosody, jicofo, jvb]
+        service: [gateway, app-web, api, web, prosody, jicofo, jvb]
     env:
       VERSION: ${{ fromJSON(needs.version.outputs.assignment).versions.server_version }}
       BATCH: ${{ fromJSON(needs.version.outputs.assignment).versions.server_tag }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -90,7 +90,7 @@ jobs:
           path: lifecycle
           persist-credentials: false
       - name: Set up JDK 17
-        if: contains(fromJSON('["api","jicofo","jvb","jitsi-mgr"]'), matrix.service)
+        if: contains(fromJSON('["api","jicofo","jvb"]'), matrix.service)
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with:
           distribution: temurin
@@ -146,7 +146,7 @@ jobs:
           release_dir=release-assets
           mkdir -p "$release_dir"
           declare -A images
-          for service in gateway app-web api web prosody jicofo jvb jitsi-mgr; do
+          for service in gateway app-web api web prosody jicofo jvb; do
             archive="downloads/image-${service}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/${service}.tar.gz"
             test -f "$archive" || { echo "Missing image archive: $service"; exit 1; }
             expected=$(python3 -c "import json;print(json.load(open('downloads/image-${service}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/build-evidence.json'))['sha256'])")
@@ -165,24 +165,21 @@ jobs:
           python3 - "$release_dir/images.json" <<'PY'
           import json, os, sys
           images = dict(pair.split('=', 1) for pair in os.environ['IMAGE_REFS'].split())
-          if len(images) != 8:
-              raise SystemExit(f'Expected eight service image digests, got {len(images)}')
+          if len(images) != 7:
+              raise SystemExit(f'Expected seven service image digests, got {len(images)}')
           json.dump({'batch': os.environ['BATCH'], 'version': os.environ['VERSION'],
                      'run_id': os.environ['GITHUB_RUN_ID'], 'attempt': os.environ['GITHUB_RUN_ATTEMPT'],
                      'deployment_commit': os.environ['GITHUB_SHA'],
                      'status': 'PUBLISHED_NOT_DEPLOYED', 'images': images},
                     open(sys.argv[1], 'w'), indent=2)
           PY
-          mgr="downloads/image-jitsi-mgr-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/artifacts"
-          cp "$mgr/jitsi-mgr-ui.tar.gz" "$release_dir/"
-          cp "downloads/image-jitsi-mgr-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/build-evidence.json" "$release_dir/jitsi-mgr-build-evidence.json"
           cp deploy/skills/server-build-deploy/templates/compose.yaml \
              deploy/skills/server-build-deploy/templates/Caddyfile.public-acme \
              deploy/skills/server-build-deploy/templates/Caddyfile.private-ca \
              deploy/skills/server-build-deploy/INSTALL.md "$release_dir/"
           cp deploy/skills/server-build-deploy/templates/.env.example "$release_dir/default.env.example"
-          required_assets=(compose.yaml default.env.example Caddyfile.public-acme Caddyfile.private-ca INSTALL.md images.json jitsi-mgr-ui.tar.gz)
-          for service in gateway app-web api jitsi-mgr web prosody jicofo jvb; do
+          required_assets=(compose.yaml default.env.example Caddyfile.public-acme Caddyfile.private-ca INSTALL.md images.json)
+          for service in gateway app-web api web prosody jicofo jvb; do
             required_assets+=("${service}-build-evidence.json")
           done
           for asset in "${required_assets[@]}"; do
@@ -193,7 +190,7 @@ jobs:
           mapfile -d '' release_assets < <(find "$release_dir" -maxdepth 1 -type f -print0 | sort -z)
           test "${#release_assets[@]}" -gt 0
           tag="cloudmeet-${BATCH}"
-          notes=$(printf 'CloudMeet eight services %s (eight GHCR images; jitsi-mgr UI is a Caddy-served static asset).\nOrigin: %s\nRun: %s attempt %s; material_commit: %s\nNOT_DEPLOYED: installation, TLS and meeting media acceptance not performed. Images are pinned by digest in images.json.' \
+          notes=$(printf 'CloudMeet seven services %s (seven GHCR images).\nOrigin: %s\nRun: %s attempt %s; material_commit: %s\nNOT_DEPLOYED: installation, TLS and meeting media acceptance not performed. Images are pinned by digest in images.json.' \
             "$VERSION" "${{ inputs.expected_origin }}" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "${{ inputs.material_commit }}")
           gh release create "$tag" --draft --title "$tag" --latest=false --notes "$notes"
           gh release upload "$tag" "${release_assets[@]}"

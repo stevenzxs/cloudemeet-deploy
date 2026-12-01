@@ -7,12 +7,20 @@ SKILL_DIR = Path(__file__).resolve().parents[1]
 
 
 class SkillBoundaryTests(unittest.TestCase):
-    def test_skill_declares_name_and_exact_eight_services(self):
+    def test_skill_declares_name_and_exact_seven_services(self):
         skill = (SKILL_DIR / 'SKILL.md').read_text(encoding='utf-8')
         self.assertIn('name: cloudmeet-first-install', skill)
-        services = ('web', 'app-web', 'api', 'jitsi-mgr', 'gateway',
+        services = ('web', 'app-web', 'api', 'gateway',
                     'prosody', 'jicofo', 'jvb')
         self.assertTrue(all(f'`{service}`' in skill for service in services))
+        self.assertIn('exactly the seven services', skill)
+
+    def test_install_contract_does_not_require_manager_artifacts_or_checks(self):
+        skill = (SKILL_DIR / 'SKILL.md').read_text(encoding='utf-8').lower()
+        self.assertNotIn('jitsi-mgr', skill)
+        self.assertIn('web/api reachability', skill)
+        self.assertIn('signaling', skill)
+        self.assertIn('media path', skill)
 
     def test_skill_is_first_install_only_and_has_explicit_boundaries(self):
         skill = (SKILL_DIR / 'SKILL.md').read_text(encoding='utf-8').lower()

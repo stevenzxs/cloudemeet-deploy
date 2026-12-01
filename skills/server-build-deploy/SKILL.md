@@ -1,13 +1,13 @@
 ---
 name: cloudmeet-server-build-deploy
-description: Use when the user requests a standalone CloudMeet server-side container build and GHCR+Release publication. Triggers on "构建服务端/构建八个服务/构建镜像/发布服务端/服务器打包发布/单独构建服务端". Covers build-server.yml. Not for client builds or deployment.
+description: Use when the user requests a standalone CloudMeet server-side container build and GHCR+Release publication. Triggers on "构建服务端/构建七个服务/构建镜像/发布服务端/服务器打包发布/单独构建服务端". Covers build-server.yml. Not for client builds or deployment.
 ---
 
-# CloudMeet 八个服务端服务独立构建与发布
+# CloudMeet 七个服务端服务独立构建与发布
 
-本技能只覆盖服务端八个服务的独立构建与发布，使用最小工作流 `.github/workflows/build-server.yml`（version → build → publish 三个 job，结构与 msi/android 技能一致）。它是操作步骤，不构成额外授权；只执行用户明确要求的终点。
+本技能只覆盖服务端七个服务的独立构建与发布，使用最小工作流 `.github/workflows/build-server.yml`（version → build → publish 三个 job，结构与 msi/android 技能一致）。它是操作步骤，不构成额外授权；只执行用户明确要求的终点。
 
-范围：八个 GHCR 容器镜像 `gateway`、`app-web`、`api`、`jitsi-mgr`、`web`、`prosody`、`jicofo`、`jvb`。`jitsi-mgr` 后端在镜像内，管理前端仍作为独立静态产物由 Caddy 托管。**不在范围**：H5 资产、目标服务器部署与升级。服务端独立修订策略和分配器由本技能维护。
+范围：七个 GHCR 容器镜像 `gateway`、`app-web`、`api`、`web`、`prosody`、`jicofo`、`jvb`。**不在范围**：管理后台、H5 资产、目标服务器部署与升级。服务端独立修订策略和分配器由本技能维护。
 
 ## 任务终点与授权
 
@@ -22,7 +22,8 @@ description: Use when the user requests a standalone CloudMeet server-side conta
 
 ## 固定契约（不得在本任务中更换）
 
-- 源码：`sources.json` 的八个服务及 lifecycle（docker-jitsi-meet rootfs），与 workflow 检出 commit 三方一致（构建前断言 checkout == sources.json）。
+- 源码：`sources.json` 的七个服务及 lifecycle（docker-jitsi-meet rootfs），与 workflow 检出 commit 三方一致（构建前断言 checkout == sources.json）。
+- `version-policy.json` 中既有 `last_allocation` 是不可改写的分配审计记录；其中旧服务 pin 仅用于复核历史请求。当前构建清单只认 `sources.json` 与 workflow 七服务矩阵。
 - 镜像命名：`ghcr.io/stevenzxs/cloudmeet-<service>:<server_tag>-<run_id>-<attempt>`；发布记录以 digest 固定引用（`images.json`）。
 - Release 命名：`cloudmeet-<server_tag>-<run_id>-<attempt>`，与既有联合 Release 序列同规。
 - 基础镜像按 Dockerfile 内 digest 固定引用；构建器镜像（node/golang/temurin）为构建环境，不进入交付身份。
@@ -32,16 +33,15 @@ description: Use when the user requests a standalone CloudMeet server-side conta
 1. **统一使用 `main` 分支**：确认配置仓库 GitHub 默认分支为 `main`，且本地工作区干净；执行 `git fetch origin main`，切换到本地 `main`（若不存在则从 `origin/main` 建立），再以 `git merge --ff-only origin/main` 同步。若当前分支不是 `main`，不得在存在未提交改动时切换；若无法快进或远端默认分支不是 `main`，停止并报告，不得改用旧分支或强制覆盖。同步后记录 `material_commit`（完整 SHA，必须等于 workflow 提交）。
 2. `workflow_dispatch` 输入：`expected_tls_mode`（默认 `private-ca`）、`expected_origin`、`material_commit`、`architecture`（默认 `amd64`）、`publish_images`。
 3. `version` job：调用服务端专属分配器，输出 assignment 与 origin 契约。
-4. `build` job（按架构原生 runner，八服务矩阵）：检出 deploy@material_commit 与对应源码@固定 commit → `tools/build-service.sh <service>` 完成八镜像构建；`jitsi-mgr` 同时生成 Caddy 托管的前端静态归档 → `docker save` tar.gz + `build-evidence.json` → artifact 保留 14 天。
-5. `publish` job（仅授权）：下载同一 Run/attempt 全部 artifact → 逐服务校验 tar.gz 摘要 == 证据 → `docker load` → tag/push GHCR → 记录 digest 生成 `images.json` → 组 Release 安装包（`images.json`、`jitsi-mgr-ui.tar.gz`、八份 `<service>-build-evidence.json`、`compose.yaml`、`default.env.example`、两种 Caddyfile、`INSTALL.md`）→ 显式检查每个必需资产非空 → 将隐藏源模板 `.env.example` 以普通文件名 `default.env.example` 放入 Release → 使用 `find` 枚举所有普通文件生成 `SHA256SUMS` 并在发布前执行 `sha256sum --check` → 组成显式上传列表 → `gh release create --draft`（**不带资产**）→ `gh release upload` 同步上传（退出码即权威校验）→ `gh release edit --draft=false` 公开。
+4. `build` job（按架构原生 runner，七服务矩阵）：检出 deploy@material_commit 与对应源码@固定 commit → `tools/build-service.sh <service>` 完成七镜像构建 → `docker save` tar.gz + `build-evidence.json` → artifact 保留 14 天。
+5. `publish` job（仅授权）：下载同一 Run/attempt 全部 artifact → 逐服务校验 tar.gz 摘要 == 证据 → `docker load` → tag/push GHCR → 记录 digest 生成 `images.json` → 组 Release 安装包（`images.json`、七份 `<service>-build-evidence.json`、`compose.yaml`、`default.env.example`、两种 Caddyfile、`INSTALL.md`）→ 显式检查每个必需资产非空 → 将隐藏源模板 `.env.example` 以普通文件名 `default.env.example` 放入 Release → 使用 `find` 枚举所有普通文件生成 `SHA256SUMS` 并在发布前执行 `sha256sum --check` → 组成显式上传列表 → `gh release create --draft`（**不带资产**）→ `gh release upload` 同步上传（退出码即权威校验）→ `gh release edit --draft=false` 公开。
 
 ## Release 资产（v1 最小集）
 
-- `images.json`：八服务 GHCR digest 固定引用、批次、Run/attempt、部署提交，状态 `PUBLISHED_NOT_DEPLOYED`。
-- `jitsi-mgr-ui.tar.gz`：由同批 gateway/Caddy 静态托管的前端资产。
+- `images.json`：七服务 GHCR digest 固定引用、批次、Run/attempt、部署提交，状态 `PUBLISHED_NOT_DEPLOYED`。
 - `compose.yaml`、`default.env.example`、TLS 模式对应的 `Caddyfile.public-acme` / `Caddyfile.private-ca` 与 `INSTALL.md`：逐项断言存在并非空，使用最终发布文件名纳入 `SHA256SUMS`；安装时由 `default.env.example` 复制生成 `.env`。
-- `api` 使用专用 PostgreSQL 数据库 `jitsi_meet` 与独立持久卷 `api-postgres-data`；不得配置 SQLite 或与 `jitsi-mgr` 共用数据库。API 等待该 PostgreSQL 健康后启动，凭据由 `API_POSTGRES_PASSWORD` 提供。
-- `<service>-build-evidence.json` × 8：各服务构建证据（源码 commit、镜像 ID/产物摘要、架构）。
+- `api` 使用专用 PostgreSQL 数据库 `jitsi_meet` 与独立持久卷 `api-postgres-data`；不得配置 SQLite。API 等待该 PostgreSQL 健康后启动，凭据由 `API_POSTGRES_PASSWORD` 提供。
+- `<service>-build-evidence.json` × 7：各服务构建证据（源码 commit、镜像 ID/产物摘要、架构）。
 - `SHA256SUMS`：上述全部资产摘要。
 
 本 Release 附带首次安装所需静态材料；安装、TLS 和会议媒体验收仍由部署侧授权并执行，本技能不操作目标服务器。
@@ -53,7 +53,7 @@ description: Use when the user requests a standalone CloudMeet server-side conta
 - **失败即消耗 rN，不回收**：修复材料后必须新 Run/新编号。
 - **bash 单引号不展开变量**：`'$GITHUB_SHA'` 是字面字符串，材料一致性断言恒失败（r61 失败点）；shell 变量引用必须双引号（测试已钉住）。
 - **`fromJSON` 只解析 JSON**：commit SHA 以数字开头时 `fromJSON('2768…')` 按数字解析报模板无效（r62 失败点）；固定 ref 直接写字面量，测试钉住与 sources.json 一致。
-- **Maven Central 限流 CI（429）**：`api`/`jicofo`/`jvb`/`jitsi-mgr` 构建必须经腾讯云镜像路由（settings.xml mirrorOf=central），直连 Central 会被 429 拖死（r62 api 失败点）。
+- **Maven Central 限流 CI（429）**：`api`/`jicofo`/`jvb` 构建必须经腾讯云镜像路由（settings.xml mirrorOf=central），直连 Central 会被 429 拖死（r62 api 失败点）。
 
 ## 必须停止并报告的情形
 

@@ -17,7 +17,7 @@ def policy():
 
 
 def identities():
-    base = {name: 'a' * 40 for name in ('gateway', 'app-web', 'api', 'jitsi-mgr', 'web', 'prosody', 'jicofo', 'jvb')}
+    base = {name: 'a' * 40 for name in ('gateway', 'app-web', 'api', 'web', 'prosody', 'jicofo', 'jvb')}
     base.update({'electron': 'b' * 40, 'android': 'c' * 40, 'lifecycle': 'd' * 40, 'h5': 'e' * 40})
     return base
 
@@ -173,40 +173,19 @@ class PublishTests(unittest.TestCase):
         return {'GITHUB_RUN_ID': '123', 'GITHUB_RUN_ATTEMPT': '1', 'GITHUB_SHA': 'f' * 40,
                 'GITHUB_REPOSITORY': 'stevenzxs/cloudemeet-deploy', 'TARGET_ARCH': 'amd64'}
 
-    def test_jitsi_mgr_publishes_artifacts_without_image_push(self):
-        import hashlib
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / 'artifacts').mkdir()
-            (root / 'artifacts' / 'jitsi-mgr.jar').write_bytes(b'jar-bytes')
-            jar_sha = hashlib.sha256(b'jar-bytes').hexdigest()
-            evidence = {'service': 'jitsi-mgr', 'batch': '11248.0.2-r45-patch.1-123-1', 'version': '11248.0.2+r45-patch.1',
-                        'run_id': '123', 'attempt': '1', 'deployment_commit': 'f' * 40,
-                        'architecture': 'amd64', 'source_commit': 'a' * 40,
-                        'version_assignment': self.record('jitsi-mgr'),
-                        'files': {'artifacts/jitsi-mgr.jar': jar_sha}}
-            (root / 'build-evidence.json').write_text(json.dumps(evidence))
-            runner, calls = fake_runner([(lambda argv: argv[:2] == ['gh', 'release'], ok([], '{}'))])
-            patch_release.publish('jitsi-mgr', root, self.record('jitsi-mgr'), policy(), runner, self.env())
-            pushed = [c for c in calls if 'push' in c]
-            self.assertEqual(pushed, [])
-            created = [c for c in calls if c[:2] == ['gh', 'release'] and 'create' in c]
-            self.assertTrue(created and 'cloudmeet-11248.0.2-r45-patch.1' in created[0])
+    def test_jitsi_mgr_is_not_a_patch_target(self):
+        with self.assertRaisesRegex(ValueError, 'Unknown patch target'):
+            patch_release.build_record(policy(), identities(), 45, 'jitsi-mgr', context(), patch=1)
 
-    def test_jitsi_mgr_artifacts_must_match_evidence_files(self):
+    def test_jitsi_mgr_artifact_bundle_cannot_be_published(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / 'artifacts').mkdir()
             (root / 'artifacts' / 'jitsi-mgr.jar').write_bytes(b'jar-bytes')
-            evidence = {'service': 'jitsi-mgr', 'batch': '11248.0.2-r45-patch.1-123-1', 'version': '11248.0.2+r45-patch.1',
-                        'run_id': '123', 'attempt': '1', 'deployment_commit': 'f' * 40,
-                        'architecture': 'amd64', 'source_commit': 'a' * 40,
-                        'version_assignment': self.record('jitsi-mgr'),
-                        'files': {'artifacts/jitsi-mgr.jar': '0' * 64}}
-            (root / 'build-evidence.json').write_text(json.dumps(evidence))
-            runner, _ = fake_runner([(lambda argv: argv[:2] == ['gh', 'release'], ok([], '{}'))])
-            with self.assertRaises(ValueError):
-                patch_release.publish('jitsi-mgr', root, self.record('jitsi-mgr'), policy(), runner, self.env())
+            record = self.record('api')
+            with self.assertRaisesRegex(ValueError, 'Unknown patch target'):
+                patch_release.publish('jitsi-mgr', root, record,
+                                      policy(), lambda *a, **k: self.fail('publisher called'), self.env())
 
     def test_server_publish_requires_absent_tag_before_push(self):
         with tempfile.TemporaryDirectory() as tmp:

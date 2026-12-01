@@ -10,7 +10,7 @@ REPO = Path(__file__).resolve().parents[3]
 SKILL = REPO / 'skills' / 'server-build-deploy'
 WORKFLOW = REPO / '.github' / 'workflows' / 'build-server.yml'
 
-SERVICES = ['gateway', 'app-web', 'api', 'jitsi-mgr', 'web', 'prosody', 'jicofo', 'jvb']
+SERVICES = ['gateway', 'app-web', 'api', 'web', 'prosody', 'jicofo', 'jvb']
 
 
 class ServerWorkflowStructureTests(unittest.TestCase):
@@ -58,6 +58,7 @@ class ServerWorkflowStructureTests(unittest.TestCase):
     def test_build_matrix_covers_all_services(self):
         build = self.doc['jobs']['build']
         self.assertEqual(sorted(build['strategy']['matrix']['service']), sorted(SERVICES))
+        self.assertNotIn('jitsi-mgr', self.text)
         self.assertIn('ubuntu-24.04-arm', self.text)
         self.assertIn('build-service.sh', self.text)
 
@@ -78,6 +79,8 @@ class ServerWorkflowStructureTests(unittest.TestCase):
     def test_publish_gated_and_sync_upload(self):
         self.assertIn('if: inputs.publish_images', self.text)
         publish = self.text[self.text.index('  publish:'):]
+        publish_services = re.search(r'for service in ([^;]+); do', publish).group(1).split()
+        self.assertEqual(sorted(publish_services), sorted(SERVICES))
         self.assertIn('packages: write', publish)
         self.assertIn('ghcr.io/stevenzxs/cloudmeet-${service}', publish.replace('-${service}', '-${service}'))
         self.assertIn('GH_REPO', publish)
@@ -115,17 +118,16 @@ class ServerWorkflowStructureTests(unittest.TestCase):
         # fromJSON('2768…') is parsed as a number and breaks the workflow template.
         self.assertIsNone(re.search(r"fromJSON\('[^']*[0-9a-f]{40}[^']*'\)", self.text))
 
-    def test_installable_release_templates_exist_and_define_eight_services(self):
+    def test_installable_release_templates_define_seven_services_and_api_database(self):
         compose_path = SKILL / 'templates' / 'compose.yaml'
         env_path = SKILL / 'templates' / '.env.example'
         caddy_paths = [SKILL / 'templates' / 'Caddyfile.public-acme', SKILL / 'templates' / 'Caddyfile.private-ca']
         install_path = SKILL / 'INSTALL.md'
-        image_dockerfile = SKILL / 'docker' / 'jitsi-mgr.Dockerfile'
-        for path in (compose_path, env_path, *caddy_paths, install_path, image_dockerfile):
+        for path in (compose_path, env_path, *caddy_paths, install_path):
             self.assertTrue(path.is_file(), f'missing release input: {path}')
 
         compose = yaml.safe_load(compose_path.read_text(encoding='utf-8'))
-        self.assertEqual(sorted(compose['services']), sorted((*SERVICES, 'postgres', 'api-postgres')))
+        self.assertEqual(sorted(compose['services']), sorted((*SERVICES, 'api-postgres')))
         image_services = set()
         for name, service in compose['services'].items():
             self.assertNotIn('build', service)
@@ -136,13 +138,8 @@ class ServerWorkflowStructureTests(unittest.TestCase):
                 else:
                     self.assertRegex(service['image'], r'^postgres:\d+\.\d+(?:\.\d+)?@sha256:[0-9a-f]{64}$')
         self.assertEqual(image_services, set(SERVICES))
-        postgres = compose['services']['postgres']
-        self.assertEqual(postgres['environment']['POSTGRES_DB'], 'jitsi_mgr')
-        self.assertEqual(postgres['environment']['POSTGRES_USER'], 'jitsi_mgr')
-        self.assertEqual(postgres['environment']['POSTGRES_PASSWORD'], '${JITSI_MGR_DB_PASSWORD:?generate a unique secret}')
-        self.assertTrue(any(v.startswith('jitsi-mgr-postgres-data:') for v in postgres['volumes']))
-        self.assertIn('jitsi-mgr-postgres-data', compose['volumes'])
-        self.assertIn('healthcheck', postgres)
+        self.assertIn('api-postgres', compose['services'])
+        self.assertIn('healthcheck', compose['services']['api-postgres'])
         api_postgres = compose['services']['api-postgres']
         self.assertEqual(api_postgres['environment']['POSTGRES_DB'], 'jitsi_meet')
         self.assertEqual(api_postgres['environment']['POSTGRES_USER'], 'jitsi_meet')
@@ -155,16 +152,12 @@ class ServerWorkflowStructureTests(unittest.TestCase):
         self.assertEqual(api['environment']['JITSI_MEET_DB_USERNAME'], 'jitsi_meet')
         self.assertEqual(api['environment']['JITSI_MEET_DB_PASSWORD'], '${API_POSTGRES_PASSWORD:?generate a unique secret}')
         self.assertEqual(api['depends_on']['api-postgres']['condition'], 'service_healthy')
-        manager = compose['services']['jitsi-mgr']
-        self.assertEqual(manager['environment']['SPRING_DATASOURCE_URL'], 'jdbc:postgresql://postgres:5432/jitsi_mgr')
-        self.assertEqual(manager['environment']['SPRING_DATASOURCE_DRIVER_CLASS_NAME'], 'org.postgresql.Driver')
-        self.assertEqual(manager['environment']['SPRING_JPA_DATABASE_PLATFORM'], 'org.hibernate.dialect.PostgreSQLDialect')
-        self.assertEqual(manager['depends_on']['postgres']['condition'], 'service_healthy')
-        self.assertIn('./artifacts/jitsi-mgr-ui:/jitsi-mgr-ui:ro', compose['services']['gateway']['volumes'])
+        self.assertNotIn('postgres', compose['services'])
+        self.assertNotIn('jitsi-mgr-postgres-data', compose.get('volumes', {}))
+        self.assertNotIn('JITSI_MGR_DB_PASSWORD', env_path.read_text(encoding='utf-8'))
         for path in caddy_paths:
             caddy = path.read_text(encoding='utf-8')
-            self.assertIn('root * /jitsi-mgr-ui', caddy)
-            self.assertIn('reverse_proxy jitsi-mgr:8080', caddy)
+            self.assertNotIn('jitsi-mgr', caddy)
         self.assertIn('tls internal', caddy_paths[1].read_text(encoding='utf-8'))
         for path in caddy_paths:
             caddy = path.read_text(encoding='utf-8')
@@ -207,7 +200,7 @@ class ServerWorkflowStructureTests(unittest.TestCase):
 
         config = env_path.read_text(encoding='utf-8')
         self.assertNotRegex(config, r'(?im)^(?:\w*(?:PASSWORD|SECRET|TOKEN|PRIVATE_KEY)\w*)=(?!REPLACE_WITH_RANDOM_SECRET$).+\S')
-        self.assertRegex(config, r'(?m)^JITSI_MGR_DB_PASSWORD=\s*$')
+        self.assertNotIn('JITSI_MGR_DB_PASSWORD', config)
         self.assertRegex(config, r'(?m)^API_POSTGRES_PASSWORD=REPLACE_WITH_RANDOM_SECRET$')
         docs = install_path.read_text(encoding='utf-8')
         self.assertIn('origin', docs.lower())
@@ -216,7 +209,7 @@ class ServerWorkflowStructureTests(unittest.TestCase):
         self.assertIn('docker cp', docs)
         self.assertIn('root.crt', docs)
         self.assertIn('chmod 0644', docs)
-        self.assertIn('JITSI_MGR_DB_PASSWORD', docs)
+        self.assertNotIn('JITSI_MGR_DB_PASSWORD', docs)
         self.assertIn('API_POSTGRES_PASSWORD', docs)
         self.assertIn('api-postgres-data', docs)
         self.assertLess(docs.index('docker compose -f compose.yaml up -d gateway'), docs.index('docker cp'))
@@ -253,27 +246,28 @@ class ServerWorkflowStructureTests(unittest.TestCase):
                         f'{path.name}:{number} has a directive on the handle opening line',
                     )
 
-    def test_jitsi_mgr_backend_is_eighth_image_and_ui_remains_static(self):
+    def test_current_build_and_release_contract_has_no_jitsi_mgr_artifacts(self):
         script = (SKILL / 'tools' / 'build-service.sh').read_text(encoding='utf-8')
         publish = self.text[self.text.index('  publish:'):]
-        self.assertIn('jitsi-mgr.Dockerfile', script)
-        self.assertIn('jitsi-mgr-ui.tar.gz', script)
-        self.assertIn('for service in gateway app-web api web prosody jicofo jvb jitsi-mgr; do', publish)
-        self.assertIn('jitsi-mgr-ui.tar.gz', publish)
         self.assertIn("images[$service]=", publish)
-        dockerfile = (SKILL / 'docker' / 'jitsi-mgr.Dockerfile').read_text(encoding='utf-8')
-        self.assertIn('cp "${filtered[0]}" "$context/backend/jitsi-mgr.jar"', script)
-        self.assertIn('COPY backend/jitsi-mgr.jar', dockerfile)
-        self.assertNotIn('frontend', dockerfile)
+        self.assertNotIn('jitsi-mgr', script)
+        self.assertNotIn('jitsi-mgr', publish)
+        self.assertNotIn('jitsi-mgr', json.loads((SKILL / 'sources.json').read_text(encoding='utf-8'))['services'])
+        policy = json.loads((SKILL / 'config' / 'version-policy.json').read_text(encoding='utf-8'))
+        self.assertNotIn('jitsi-mgr', policy.get('services', {}))
+        self.assertEqual(policy['last_allocation']['record']['request']['sources']['jitsi-mgr'],
+                         '174c03cad23ab87c7ca2c1b999edc799dfd2c50a')
 
     def test_release_stages_install_assets_before_checksums(self):
         publish = self.text[self.text.index('  publish:'):]
-        for asset in ('compose.yaml', '.env.example', 'Caddyfile.public-acme', 'Caddyfile.private-ca', 'jitsi-mgr-ui.tar.gz', 'INSTALL.md'):
+        for asset in ('compose.yaml', '.env.example', 'Caddyfile.public-acme', 'Caddyfile.private-ca', 'INSTALL.md'):
             self.assertIn(asset, publish)
+        self.assertNotIn('jitsi-mgr', publish)
         self.assertLess(publish.index('INSTALL.md'), publish.index('find . -maxdepth 1 -type f ! -name SHA256SUMS'))
         self.assertIn('images.json', publish)
         self.assertIn('actions/checkout@', self.text[self.text.index('  publish:'):])
-        self.assertIn("len(images) != 8", publish)
+        self.assertIn("len(images) != 7", publish)
+        self.assertNotIn('jitsi-mgr', self.text)
 
     def test_hidden_env_template_is_manifested_and_uploaded(self):
         publish = self.text[self.text.index('  publish:'):]
@@ -290,7 +284,7 @@ class ServerWorkflowStructureTests(unittest.TestCase):
         publish = self.text[self.text.index('  publish:'):]
         required_assets = [
             'compose.yaml', 'default.env.example', 'Caddyfile.public-acme',
-            'Caddyfile.private-ca', 'INSTALL.md', 'images.json', 'jitsi-mgr-ui.tar.gz',
+            'Caddyfile.private-ca', 'INSTALL.md', 'images.json',
         ]
         for asset in required_assets:
             self.assertIn(asset, publish)

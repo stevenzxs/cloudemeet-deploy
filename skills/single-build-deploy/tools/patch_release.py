@@ -13,7 +13,6 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-import tarfile
 import tempfile
 
 SKILL_ROOT = Path(__file__).resolve().parents[1]
@@ -25,7 +24,7 @@ from revision_versions import digest, numeric_version  # noqa: E402
 
 REPOSITORY = 'stevenzxs/cloudemeet-deploy'
 IMAGE_SERVICES = ('gateway', 'app-web', 'api', 'web', 'prosody', 'jicofo', 'jvb')
-SERVICES = IMAGE_SERVICES + ('jitsi-mgr',)
+SERVICES = IMAGE_SERVICES
 CLIENTS = ('electron', 'android')
 TARGETS = SERVICES + CLIENTS
 CLIENT_EXT = {'electron': '.msi', 'android': '.apk'}
@@ -227,6 +226,8 @@ def _create_release(tag, assets, env, runner, repository):
 def publish(target, input_dir, record, policy, runner=subprocess.run, env=None, repository=REPOSITORY):
     env = env or dict(os.environ)
     input_dir = Path(input_dir)
+    if target not in TARGETS:
+        raise ValueError('Unknown patch target: ' + str(target))
     if record.get('kind') != 'patch' or record.get('request', {}).get('target') != target:
         raise ValueError('Patch record/target mismatch')
     unsigned = dict(record)
@@ -289,35 +290,6 @@ def publish(target, input_dir, record, policy, runner=subprocess.run, env=None, 
         publication['image'] = {'reference': remote.split(':')[0] + '@' + registry_digest, 'tag': remote,
                                 'image_id': build['image_id'], 'archive_sha256': build['sha256']}
         assets = [archive, input_dir / f'{target}.json']
-    elif target == 'jitsi-mgr':
-        mgr = json.loads((input_dir / 'build-evidence.json').read_text(encoding='utf-8'))
-        for key, expected in {'service': 'jitsi-mgr', 'batch': batch, 'version': versions['server_version'],
-                              'run_id': str(env['GITHUB_RUN_ID']), 'attempt': str(env['GITHUB_RUN_ATTEMPT']),
-                              'deployment_commit': env['GITHUB_SHA'],
-                              'architecture': env.get('TARGET_ARCH', 'amd64'),
-                              'source_commit': request['sources']['jitsi-mgr']}.items():
-            if mgr.get(key) != expected:
-                raise ValueError('jitsi-mgr evidence mismatch: ' + key)
-        if mgr.get('version_assignment') != record:
-            raise ValueError('jitsi-mgr allocation mismatch')
-        artifacts = input_dir / 'artifacts'
-        if not artifacts.is_dir() or any(p.is_symlink() for p in artifacts.rglob('*')):
-            raise ValueError('jitsi-mgr artifacts missing or unsafe')
-        # Recompute every artifact digest and require exact equality with the build
-        # evidence, like the joint assembler does before packing.
-        declared = mgr.get('files')
-        if not isinstance(declared, dict) or not declared:
-            raise ValueError('jitsi-mgr evidence file manifest missing')
-        actual = {p.relative_to(input_dir).as_posix(): file_digest(p)
-                  for p in artifacts.rglob('*') if p.is_file()}
-        if actual != declared:
-            raise ValueError('jitsi-mgr artifact integrity failure')
-        bundle = input_dir / 'jitsi-mgr-artifacts.tar.gz'
-        with tarfile.open(bundle, 'w:gz') as tar:
-            for path in sorted(artifacts.rglob('*')):
-                if path.is_file():
-                    tar.add(path, arcname=path.relative_to(input_dir).as_posix())
-        assets = [bundle, input_dir / 'build-evidence.json']
     else:
         # Client input is the delivery bundle written by tools/clients/delivery.cjs.
         manifest = json.loads((input_dir / 'build-evidence.json').read_text(encoding='utf-8'))

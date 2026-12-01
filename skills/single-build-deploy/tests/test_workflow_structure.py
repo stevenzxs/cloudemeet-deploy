@@ -2,13 +2,12 @@ import json
 from pathlib import Path
 import re
 import unittest
-
 import yaml
 
 REPO = Path(__file__).resolve().parents[3]
 WORKFLOW = REPO / '.github' / 'workflows' / 'build-single.yml'
 
-TARGETS = ['gateway', 'app-web', 'api', 'jitsi-mgr', 'web', 'prosody', 'jicofo', 'jvb', 'electron', 'android']
+TARGETS = ['gateway', 'app-web', 'api', 'web', 'prosody', 'jicofo', 'jvb', 'electron', 'android']
 
 
 class WorkflowStructureTests(unittest.TestCase):
@@ -32,8 +31,19 @@ class WorkflowStructureTests(unittest.TestCase):
                      'material_commit', 'architecture', 'publish_images'):
             self.assertIn(name, inputs, name)
         self.assertEqual(sorted(inputs['target']['options']), sorted(TARGETS))
+        self.assertNotIn('jitsi-mgr', self.text)
         self.assertEqual(inputs['publish_images']['type'], 'boolean')
         self.assertIs(inputs['publish_images']['default'], False)
+
+    def test_runtime_compose_matches_seven_service_contract_and_keeps_api_postgres(self):
+        compose_path = REPO / 'config' / 'docker-compose.yml'
+        compose = yaml.safe_load(compose_path.read_text(encoding='utf-8'))
+        services = {'gateway', 'app-web', 'api', 'web', 'prosody', 'jicofo', 'jvb'}
+        self.assertEqual(set(compose['services']), services | {'api-postgres'})
+        self.assertNotIn('jitsi-mgr', compose['services'])
+        self.assertIn('healthcheck', compose['services']['api-postgres'])
+        self.assertEqual(compose['services']['api']['depends_on']['api-postgres']['condition'], 'service_healthy')
+        self.assertNotIn('jitsi-mgr-postgres-data', compose.get('volumes', {}))
 
     def test_concurrency_guards_same_base(self):
         # The patch-number namespace is per base revision: all targets of the same

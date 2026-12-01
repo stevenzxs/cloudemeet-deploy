@@ -5,7 +5,7 @@ description: Use when building, publishing, or deploying a patch for one CloudMe
 
 # CloudMeet 单服务构建、发布与更新
 
-适用于八个服务：`gateway`、`app-web`、`api`、`jitsi-mgr`、`web`、`prosody`、`jicofo`、`jvb`。按 `sources.json` 和 workflow 使用的规范服务名选择目标。
+适用于七个服务：`gateway`、`app-web`、`api`、`web`、`prosody`、`jicofo`、`jvb`。按 `sources.json` 和 workflow 使用的规范服务名选择目标。
 
 ## 流程
 
