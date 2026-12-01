@@ -14,6 +14,7 @@ import re
 import subprocess
 import sys
 import tarfile
+import tempfile
 
 SKILL_ROOT = Path(__file__).resolve().parents[1]
 # The joint revision counter (version-policy.json) is live shared STATE, not code:
@@ -156,9 +157,29 @@ def check_base(policy, base_revision, target, runner=subprocess.run, repository=
         reference = f'ghcr.io/stevenzxs/cloudmeet-{target}:{server}-r{base_revision}'
         probe = runner(['docker', 'buildx', 'imagetools', 'inspect', reference, '--format', '{{json .Manifest}}'],
                        capture_output=True, text=True)
-        if probe.returncode != 0:
-            raise ValueError('Base GHCR tag not resolvable: ' + reference)
-        digest_value = json.loads(probe.stdout).get('digest', '')
+        digest_value = ''
+        if probe.returncode == 0:
+            digest_value = json.loads(probe.stdout).get('digest', '')
+        else:
+            # Joint releases publish immutable per-image digests in images.json;
+            # the optional revision alias tag may be absent from GHCR.
+            view = _run(runner, ['gh', 'release', 'view', matches[-1], '--repo', repository, '--json', 'assets'])
+            assets = json.loads(view.stdout).get('assets', [])
+            if not any(a.get('name') == 'images.json' for a in assets):
+                raise ValueError('Base GHCR tag unavailable and joint release lacks images.json: ' + reference)
+            with tempfile.TemporaryDirectory() as temp_dir:
+                _run(runner, ['gh', 'release', 'download', matches[-1], '--repo', repository,
+                              '--pattern', 'images.json', '--dir', temp_dir])
+                manifest_path = Path(temp_dir) / 'images.json'
+                if not manifest_path.is_file():
+                    raise ValueError('Joint release images.json was not downloaded')
+                images = json.loads(manifest_path.read_text(encoding='utf-8')).get('images', {})
+            image_ref = images.get(target, '')
+            prefix = f'ghcr.io/stevenzxs/cloudmeet-{target}@'
+            if not isinstance(image_ref, str) or not image_ref.startswith(prefix):
+                raise ValueError('Joint release images.json lacks a valid target image: ' + target)
+            digest_value = image_ref[len(prefix):]
+            evidence['image_manifest'] = 'images.json'
         if not re.fullmatch(r'sha256:[0-9a-f]{64}', digest_value):
             raise ValueError('Invalid base image digest')
         evidence['ghcr_digest'] = digest_value

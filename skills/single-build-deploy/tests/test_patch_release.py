@@ -127,14 +127,34 @@ class CheckBaseTests(unittest.TestCase):
             patch_release.check_base(policy(), 45, 'api', runner)
 
     def test_server_target_requires_ghcr_digest(self):
-        manifest = lambda argv: argv[:2] == ['docker', 'buildx'], ok([], '{"digest": "sha256:' + 'a' * 64 + '"}')
+        manifest = lambda argv: argv[:2] == ['docker', 'buildx'] and '--format' in argv, ok([], '{"digest": "sha256:' + 'a' * 64 + '"}')
         runner, _ = fake_runner([self.releases(('cloudmeet-11248.0.2-r45-9-1', False)), manifest])
         evidence = patch_release.check_base(policy(), 45, 'api', runner)
         self.assertEqual(evidence['release'], 'cloudmeet-11248.0.2-r45-9-1')
         self.assertTrue(evidence['ghcr_digest'].startswith('sha256:'))
-        runner, _ = fake_runner([self.releases(('cloudmeet-11248.0.2-r45-9-1', False))])
+        no_manifest = lambda argv: argv[:2] == ['gh', 'release'] and 'view' in argv, ok([], '{"assets": []}')
+        fail_probe = lambda argv: argv[:2] == ['docker', 'buildx'], subprocess.CompletedProcess([], 1, '', 'manifest unknown')
+        runner, _ = fake_runner([self.releases(('cloudmeet-11248.0.2-r45-9-1', False)), fail_probe, no_manifest])
         with self.assertRaises(ValueError):
             patch_release.check_base(policy(), 45, 'api', runner)
+
+    def test_server_base_digest_can_be_proven_by_joint_release_image_manifest(self):
+        base_tag = 'ghcr.io/stevenzxs/cloudmeet-api:11248.0.2-r45'
+        release_images = {'images': {'api': 'ghcr.io/stevenzxs/cloudmeet-api@sha256:' + 'a' * 64}}
+        def runner(argv, **kwargs):
+            if argv[:2] == ['gh', 'release'] and 'list' in argv:
+                return ok(argv, json.dumps([{'tagName': 'cloudmeet-11248.0.2-r45-99-1', 'isDraft': False}]))
+            if argv[:2] == ['docker', 'buildx']:
+                return subprocess.CompletedProcess(argv, 1, '', 'manifest unknown')
+            if argv[:2] == ['gh', 'release'] and 'view' in argv:
+                return ok(argv, json.dumps({'assets': [{'name': 'images.json'}]}))
+            if argv[:2] == ['gh', 'release'] and 'download' in argv:
+                Path(argv[argv.index('--dir') + 1], 'images.json').write_text(json.dumps(release_images), encoding='utf-8')
+                return ok(argv, json.dumps(release_images))
+            return subprocess.CompletedProcess(argv, 1, '', 'unexpected command: ' + ' '.join(argv))
+        evidence = patch_release.check_base(policy(), 45, 'api', runner)
+        self.assertEqual(evidence['ghcr_digest'], 'sha256:' + 'a' * 64)
+        self.assertEqual(evidence['image_manifest'], 'images.json')
 
     def test_client_target_requires_matching_asset(self):
         runner, _ = fake_runner([self.releases(('cloudmeet-11248.0.2-r45-9-1', False)), self.assets('app.msi')])
