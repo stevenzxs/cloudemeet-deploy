@@ -17,6 +17,15 @@ class WorkflowStructureTests(unittest.TestCase):
         cls.text = WORKFLOW.read_text(encoding='utf-8')
         cls.doc = yaml.safe_load(cls.text)
 
+    def test_package_version_guard_accepts_single_service_patch_versions(self):
+        script = (REPO / 'skills' / 'single-build-deploy' / 'scripts' / 'package.sh').read_text(encoding='utf-8')
+        guard = next(line for line in script.splitlines() if 'Allocated display version required' in line)
+        pattern = guard.split('=~ ', 1)[1].split(' ]]', 1)[0]
+        for version in ('11248.0.1+r78', '11248.0.1+r78-patch.1'):
+            self.assertRegex(version, pattern)
+        for version in ('11248.0.1+r78-patch.0', '11248.0.1+r78-patch.10', '11248.0.1+r78-other'):
+            self.assertNotRegex(version, pattern)
+
     def test_dispatch_inputs_complete(self):
         inputs = self.doc[True]['workflow_dispatch']['inputs']
         for name in ('base_revision', 'target', 'expected_tls_mode', 'expected_origin',
