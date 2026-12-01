@@ -226,6 +226,7 @@ class ServerWorkflowStructureTests(unittest.TestCase):
         compose = yaml.safe_load((REPO / 'config' / 'docker-compose.yml').read_text(encoding='utf-8'))
         web = compose['services']['web']
         self.assertEqual(web['environment']['PUBLIC_URL'], '${PUBLIC_URL:?required}')
+        self.assertEqual(web['environment']['XMPP_BOSH_URL_BASE'], 'http://prosody:5280')
         api = compose['services']['api']
         self.assertEqual(api['environment']['JITSI_MEET_DB_URL'], 'jdbc:postgresql://api-postgres:5432/jitsi_meet')
         self.assertEqual(api['environment']['JITSI_MEET_DB_USERNAME'], 'jitsi_meet')

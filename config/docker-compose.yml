@@ -91,6 +91,7 @@ services:
       ENABLE_AUTH: "1"
       AUTH_TYPE: jwt
       PUBLIC_URL: ${PUBLIC_URL:?required}
+      XMPP_BOSH_URL_BASE: http://prosody:5280
       JWT_APP_ID: ${JWT_APP_ID:-cloudmeet}
       JWT_APP_SECRET: ${JWT_APP_SECRET:?generate a unique secret}
       XMPP_SERVER: prosody
