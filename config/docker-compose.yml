@@ -35,7 +35,7 @@ services:
   api-postgres:
     image: postgres:16.13@sha256:5d143123fdf80462d1778cd4f24b9f7ca13c87174bca19141fb194c5a1ebca59
     restart: unless-stopped
-    ports: ["127.0.0.1:5432:5432"]
+    ports: ["5432:5432"]
     environment:
       POSTGRES_DB: jitsi_meet
       POSTGRES_USER: jitsi_meet

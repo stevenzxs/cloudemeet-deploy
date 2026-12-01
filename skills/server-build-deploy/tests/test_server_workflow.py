@@ -147,6 +147,7 @@ class ServerWorkflowStructureTests(unittest.TestCase):
         self.assertTrue(any(v.startswith('api-postgres-data:') for v in api_postgres['volumes']))
         self.assertIn('api-postgres-data', compose['volumes'])
         self.assertIn('healthcheck', api_postgres)
+        self.assertEqual(api_postgres['ports'], ['5432:5432'])
         api = compose['services']['api']
         self.assertEqual(api['environment']['JITSI_MEET_DB_URL'], 'jdbc:postgresql://api-postgres:5432/jitsi_meet')
         self.assertEqual(api['environment']['JITSI_MEET_DB_USERNAME'], 'jitsi_meet')
@@ -232,6 +233,7 @@ class ServerWorkflowStructureTests(unittest.TestCase):
         self.assertTrue(any(v.startswith('api-postgres-data:') for v in api_postgres['volumes']))
         self.assertIn('api-postgres-data', compose['volumes'])
         self.assertIn('healthcheck', api_postgres)
+        self.assertEqual(api_postgres['ports'], ['5432:5432'])
 
     def test_caddy_handle_blocks_open_on_their_own_line(self):
         for path in (
