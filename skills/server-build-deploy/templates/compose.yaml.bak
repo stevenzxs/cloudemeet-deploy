@@ -1,0 +1,139 @@
+name: cloudmeet
+services:
+  gateway:
+    image: ${IMAGE_GATEWAY:?required}
+    restart: unless-stopped
+    ports: ["80:80/tcp", "443:443/tcp", "443:443/udp"]
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:?required}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [meet]
+  app-web:
+    image: ${IMAGE_APP_WEB:?required}
+    restart: unless-stopped
+    networks: [meet]
+  api:
+    image: ${IMAGE_API:?required}
+    restart: unless-stopped
+    environment:
+      SERVER_PORT: "9000"
+      API_CONTEXT_PATH: /mapi
+      JITSI_MEET_DB_URL: jdbc:postgresql://api-postgres:5432/jitsi_meet
+      JITSI_MEET_DB_USERNAME: jitsi_meet
+      JITSI_MEET_DB_PASSWORD: ${API_POSTGRES_PASSWORD:?generate a unique secret}
+      JITSI_ROLE_CHECK_SECRET: ${JITSI_ROLE_CHECK_SECRET:?generate a unique secret}
+      # Meeting host/guest token signing; must match prosody JWT_APP_ID/SECRET.
+      JITSI_TOKEN_APP_ID: ${JWT_APP_ID:-cloudmeet}
+      JITSI_TOKEN_APP_SECRET: ${JWT_APP_SECRET:?generate a unique secret}
+    depends_on:
+      api-postgres:
+        condition: service_healthy
+    networks: [meet]
+  api-postgres:
+    image: postgres:16.13@sha256:5d143123fdf80462d1778cd4f24b9f7ca13c87174bca19141fb194c5a1ebca59
+    restart: unless-stopped
+    ports: ["5432:5432"]
+    environment:
+      POSTGRES_DB: jitsi_meet
+      POSTGRES_USER: jitsi_meet
+      POSTGRES_PASSWORD: ${API_POSTGRES_PASSWORD:?generate a unique secret}
+    volumes: [api-postgres-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U jitsi_meet -d jitsi_meet]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks: [meet]
+  web:
+    image: ${IMAGE_WEB:?required}
+    restart: unless-stopped
+    environment:
+      DISABLE_HTTPS: "1"
+      ENABLE_LETSENCRYPT: "0"
+      ENABLE_AUTH: "1"
+      AUTH_TYPE: jwt
+      PUBLIC_URL: ${PUBLIC_URL:?required}
+      XMPP_BOSH_URL_BASE: http://prosody:5280
+      JWT_APP_ID: ${JWT_APP_ID:-cloudmeet}
+      JWT_APP_SECRET: ${JWT_APP_SECRET:?generate a unique secret}
+      XMPP_SERVER: prosody
+    volumes: ["./data/jitsi/web:/config", "./data/jitsi/storage/web:/storage"]
+    networks: [meet]
+  prosody:
+    image: ${IMAGE_PROSODY:?required}
+    restart: unless-stopped
+    environment:
+      ENABLE_AUTH: "1"
+      AUTH_TYPE: jwt
+      JWT_APP_ID: ${JWT_APP_ID:-cloudmeet}
+      JWT_APP_SECRET: ${JWT_APP_SECRET:?generate a unique secret}
+      # Guests join by link without a token (legacy approved baseline: jitsi.env
+      # JWT_ALLOW_EMPTY=1); hosts still authenticate via host-token.
+      JWT_ALLOW_EMPTY: "1"
+      JICOFO_AUTH_PASSWORD: ${JICOFO_AUTH_PASSWORD:?generate a unique secret}
+      JVB_AUTH_PASSWORD: ${JVB_AUTH_PASSWORD:?generate a unique secret}
+      CLOUDMEET_HOST_CONTROL_CA: /host-control/caddy-root.crt
+      XMPP_MUC_MODULES: muc_host_transfer
+      HOST_ROLE_CHECK_SECRET: ${JITSI_ROLE_CHECK_SECRET:?generate a unique secret}
+      HOST_ROLE_CHECK_URL: https://gateway:9443/internal/host-role/v1/check
+      HOST_TRANSFER_ENABLED: "true"
+      HOST_TRANSFER_URL: https://gateway:9443/internal/host-role/v1/rotate
+      HOST_TRANSFER_COMPLETE_URL: https://gateway:9443/internal/host-role/v1/complete
+      HOST_TRANSFER_STATUS_URL: https://gateway:9443/internal/host-role/v1/status
+      HOST_TRANSFER_REBIND_URL: https://gateway:9443/internal/host-role/v1/rebind
+      HOST_TRANSFER_CLAIM_URL: https://gateway:9443/internal/host-role/v1/claim
+      HOST_RECLAIM_ENABLED: "true"
+      HOST_RECLAIM_URL: https://gateway:9443/internal/host-role/v1/reclaim
+      HOST_TRANSFER_ADMIN_RECOVERY_ENABLED: "false"
+      XMPP_DOMAIN: meet.jitsi
+      XMPP_AUTH_DOMAIN: auth.meet.jitsi
+      XMPP_MUC_DOMAIN: muc.meet.jitsi
+    volumes:
+      - ./data/jitsi/prosody/config:/config
+      - ./data/jitsi/storage/prosody:/var/lib/prosody
+      - type: bind
+        source: ./data/host-control/caddy-root.crt
+        target: /host-control/caddy-root.crt
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [meet]
+  jicofo:
+    image: ${IMAGE_JICOFO:?required}
+    restart: unless-stopped
+    environment:
+      XMPP_SERVER: prosody
+      XMPP_DOMAIN: meet.jitsi
+      XMPP_AUTH_DOMAIN: auth.meet.jitsi
+      XMPP_INTERNAL_MUC_DOMAIN: internal-muc.meet.jitsi
+      JICOFO_AUTH_USER: focus
+      JICOFO_AUTH_PASSWORD: ${JICOFO_AUTH_PASSWORD:?generate a unique secret}
+      JVB_BREWERY_MUC: jvbbrewery
+    volumes: ["./data/jitsi/jicofo:/config"]
+    networks: [meet]
+  jvb:
+    image: ${IMAGE_JVB:?required}
+    restart: unless-stopped
+    ports: ["${MEDIA_PORT:-10000}:10000/udp"]
+    environment:
+      XMPP_SERVER: prosody
+      XMPP_AUTH_DOMAIN: auth.meet.jitsi
+      XMPP_INTERNAL_MUC_DOMAIN: internal-muc.meet.jitsi
+      JVB_AUTH_USER: jvb
+      JVB_AUTH_PASSWORD: ${JVB_AUTH_PASSWORD:?generate a unique secret}
+      JVB_BREWERY_MUC: jvbbrewery
+      JVB_PORT: "10000"
+      JVB_ADVERTISE_IPS: ${MEDIA_HOST:?set reachable public media IPv4}
+    volumes: ["./data/jitsi/jvb:/config"]
+    networks: [meet]
+networks:
+  meet:
+    driver: bridge
+volumes:
+  caddy-data:
+  caddy-config:
+  api-postgres-data:
