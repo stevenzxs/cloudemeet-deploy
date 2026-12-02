@@ -7,19 +7,19 @@
   "previous_msi_version": "1.0.21",
   "server_baseline": "11248.0.1",
   "approved": true,
-  "current_revision": 65,
+  "current_revision": 66,
   "last_allocation": {
-    "run_id": "46372617870",
+    "run_id": "46783236734",
     "attempt": 1,
     "record": {
       "namespace": "cloudmeet-msi-v1",
-      "policy_sha256": "a812b6413aa1f02c57f329ead4feb90d8c4a839c79bf6634ca9fadb5e19bc70a",
+      "policy_sha256": "976c330be32b3de7209b2b872ace0cecefd6f6497f0ab0f817e824d09a8e389e",
       "request": {
         "repository": "stevenzxs/cloudemeet-deploy",
         "workflow": "stevenzxs/cloudemeet-deploy/.github/workflows/build-msi.yml@refs/heads/main",
-        "run_id": "46372617870",
-        "configuration_sha": "9d0c4984955277be3ed038c19e6aee8ac84e4931",
-        "task": "actions-46372617870",
+        "run_id": "46783236734",
+        "configuration_sha": "b1b0fb4af2f9898e53223a69c985ed96ce6cdd6e",
+        "task": "actions-46783236734",
         "scope": [
           "electron"
         ],
@@ -28,16 +28,16 @@
         }
       },
       "versions": {
-        "revision": 65,
-        "server_version": "11248.0.1+r65",
-        "server_tag": "11248.0.1-r65",
-        "client_version": "1.0.21+r65",
-        "android_code": 1021650,
-        "msi_version": "1.0.860",
-        "pe_version": "1.0.860.0",
+        "revision": 66,
+        "server_version": "11248.0.1+r66",
+        "server_tag": "11248.0.1-r66",
+        "client_version": "1.0.21+r66",
+        "android_code": 1021660,
+        "msi_version": "1.0.870",
+        "pe_version": "1.0.870.0",
         "version_formula": 2
       },
-      "allocation_sha256": "bd037cdb0c2f8ce2f5a9182a496ac0f8088018c82a775aa14c2236db37123e1d"
+      "allocation_sha256": "b887d3257400fa1f42f44b5e2b911417302f538a5e08679de7ab5405579b1288"
     }
   }
 }
